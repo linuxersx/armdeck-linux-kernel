@@ -1,0 +1,378 @@
+# ArmDeck Linux 内核（Linux 7.4 统一树）
+# ArmDeck Linux Kernel (Linux 7.4 Unified Tree)
+
+本仓库是 ArmDeck 使用的 Linux 7.4 统一内核源码，合并了 MediaTek MT6785 与 Qualcomm SM8750 / SM8550 / SM8650 平台支持，并包含 ArmDeck 的定制修改。
+This repository contains the unified Linux 7.4 kernel source used by ArmDeck, combining MediaTek MT6785 and Qualcomm SM8750 / SM8550 / SM8650 platform support with ArmDeck customizations.
+
+仓库内已包含构建配置 `.config`；`/out/`、`*.orig`、`*.rej` 和编译产物不入库。
+The repository includes the build configuration `.config`; `/out/`, `*.orig`, `*.rej`, and build artifacts are not tracked.
+
+## 版权声明
+## Copyright Notice
+
+ArmDeck 新增的功能、修复和修改（包括本仓库中带 `Copyright (c) 2026 ArmDeck` 声明的代码、补丁和文档）版权归 ArmDeck 所有，除非文件头或补丁头另有声明。
+ArmDeck-authored features, fixes, and modifications (including code, patches, and documentation marked with `Copyright (c) 2026 ArmDeck`) are copyright ArmDeck unless otherwise stated in the file or patch header.
+上述内容遵循各文件头部的 SPDX 许可证；第三方原作者保留其各自版权。
+Such content is licensed under the SPDX license declared in each file header; third-party authors retain their respective copyrights.
+为便于维护，ArmDeck 代码注释采用中英文对照：中文行在上，英文行在下。
+For ease of maintenance, ArmDeck code comments are bilingual: the Chinese line appears above and the English line below.
+
+## 代码来源与归属
+## Code Sources and Attribution
+
+- **上游基线**：Linux 7.4 stable（由 7.3.6 统一树 rebase，见 docs/84-linux-7.4-upgrade.md）。
+  **Upstream baseline**: Linux 7.4 stable (rebased from the 7.3.6 unified tree; see docs/84-linux-7.4-upgrade.md).
+- **ROCKNIX**：QCOM/SM8750/SM8550 平台支持基于 ROCKNIX distribution 的 Linux 7.3.x QCOM 补丁栈（面板/显示、GPU/DPU、音频、WCN7860 WiFi/BT、PCIe、USB、热管理、SPE/输入等）；完整补丁清单保存在 `packages/linux/rocknix-sm8750/patches/`，说明见 `packages/linux/rocknix-sm8750/README.md`。
+  **ROCKNIX**: QCOM/SM8750/SM8550 platform support is based on the ROCKNIX distribution Linux 7.3.x QCOM patch stack (panels/display, GPU/DPU, audio, WCN7860 WiFi/BT, PCIe, USB, thermal, SPE/input, etc.); the full patch list is in `packages/linux/rocknix-sm8750/patches/`, with notes in `packages/linux/rocknix-sm8750/README.md`.
+  部分 panel driver 与 board DTS 直接保留 ROCKNIX 版权/作者信息。
+  Some panel drivers and board DTS files retain the original ROCKNIX copyright/author notices.
+- **ARMADAOS / Armada（仅个别内核补丁）**：
+  **ARMADAOS / Armada (individual kernel patches only)**:
+  `0080-ASoC-codecs-lpass-tx-macro-track-every-active-decimator.patch`：`sound/soc/codecs/lpass-tx-macro.c` 改为按位图跟踪所有 active decimator，修复 Odin3 内置麦克风 DEC0+DEC1 双路 capture 的通道计数漂移和关闭异常（删除 `active_ch_cnt` / `active_decimator`，用 `hweight_long()` 统计通道）。
+  `0080-ASoC-codecs-lpass-tx-macro-track-every-active-decimator.patch`: `sound/soc/codecs/lpass-tx-macro.c` tracks all active decimators in a bitmap, fixing channel-count drift and disable issues for Odin3 internal microphone DEC0+DEC1 dual-path capture (removes `active_ch_cnt` / `active_decimator` and uses `hweight_long()` for the channel count).
+  `0514a-of-property-honor-iommu-cells-in-iommu-map-devlinks.patch`：`drivers/of/property.c` 的 `parse_iommu_maps()` 按 provider 的 `#iommu-cells` 计算 `iommu-map` 表项宽度，修复 SM8750 PCIe 的 5-cell `iommu-map` 被按 4-cell 误解析、fw_devlink 把 PCIe 依赖错误连到 CoreSight 节点导致 PCIe/WiFi 探测 deferred 的问题。
+  `0514a-of-property-honor-iommu-cells-in-iommu-map-devlinks.patch`: `parse_iommu_maps()` in `drivers/of/property.c` sizes each `iommu-map` entry by the provider's `#iommu-cells`, fixing SM8750 PCIe where a 5-cell `iommu-map` was misparsed with a fixed 4-cell stride and fw_devlink linked PCIe to an unrelated CoreSight node, deferring PCIe/WiFi probing.
+- **MediaTek MT6785**：MTK 平台/机型支持主体由 ArmDeck 在 Linux 7.3.6 移植，并已 rebase 到 Linux 7.4 适配和维护：包括 `projects/mediatek/device/common/linux/` 的平台补丁、Air Mini/KPA 机型驱动与 DTS、设备树和显示/触摸/音频/休眠/输入等板级修复。
+  **MediaTek MT6785**: The main MTK platform/device support was ported by ArmDeck on Linux 7.3.6 and rebased to Linux 7.4 for adaptation and maintenance, including platform patches under `projects/mediatek/device/common/linux/`, Air Mini/KPA device drivers and DTS, and board-level fixes for device tree, display/touch/audio/suspend/input, etc.
+  补丁栈中同时保留了部分第三方原始代码和版权声明：MediaTek BSP 的 connectivity/WMT/BTIF/平台头文件、Awinic AW883xx/AW88166 音频驱动、Hynitron CST66xx 触摸驱动，以及基于社区 mainline MT6785 移植（`mt6785.dtsi`）和原厂 `dtbo.img` 硬件信息的机型 DTS。
+  The patch stack also preserves some third-party original code and copyright notices: MediaTek BSP connectivity/WMT/BTIF/platform headers, Awinic AW883xx/AW88166 audio drivers, Hynitron CST66xx touch driver, and device DTS files based on the community mainline MT6785 port (`mt6785.dtsi`) and hardware information from the stock `dtbo.img`.
+  完整补丁与 DTS 见 `projects/mediatek/device/`。
+  See `projects/mediatek/device/` for the complete patches and DTS files.
+- **ArmDeck 本地修改**：风扇目标 RPM/温控、DTS、rsinput 丝印布局、内置麦路由、battmgr USB type 位图、AW88166 休眠/唤醒功放恢复等，见 `packages/linux/rocknix-sm8750/patches/0521+` 与 `apply-armdeck-patches.sh`。
+  **ArmDeck local changes**: Fan target RPM/thermal control, DTS, rsinput silkscreen layout, internal microphone routing, battmgr USB type bitmap, AW88166 suspend/resume PA restore, etc.; see `packages/linux/rocknix-sm8750/patches/0521+` and `apply-armdeck-patches.sh`.
+
+## 支持设备
+## Supported Devices
+
+- Qualcomm：AYN Odin 3 / Odin 3 Portal / Odin 2 / Odin 2 Portal、AYANEO Pocket ACE、Konkr PF Elite，以及 SM8650 AYANEO Pocket S2 等
+  Qualcomm: AYN Odin 3 / Odin 3 Portal / Odin 2 / Odin 2 Portal, AYANEO Pocket ACE, Konkr PF Elite, and SM8650 AYANEO Pocket S2, etc.
+- MediaTek：AYANEO Pocket Air Mini、Konkr Pocket Advance（KPA）
+  MediaTek: AYANEO Pocket Air Mini, Konkr Pocket Advance (KPA)
+
+## 主要修改
+## Main Changes
+
+### Qualcomm SM8750 / SM8550 / SM8650 / QCOM 平台
+### Qualcomm SM8750 / SM8550 / SM8650 / QCOM Platforms
+
+- **设备树**：`cq8725s-ayn-*`、`qcs8550-ayn-*`、`qcs8550-ayaneo-pocket*`、`sm8750-konkr-pf-elite.dts` 等机型 DTS；包含 CQ8725S SoC ID、GPU 节点/时钟、UART15、CPU thermal cooling、CPU capacity/dmips、风扇 tach/target RPM、Odin 3 内部麦克风等。
+  **Device tree**: Device DTS files such as `cq8725s-ayn-*`, `qcs8550-ayn-*`, `qcs8550-ayaneo-pocket*`, `sm8750-konkr-pf-elite.dts`; includes CQ8725S SoC ID, GPU nodes/clocks, UART15, CPU thermal cooling, CPU capacity/dmips, fan tach/target RPM, Odin 3 internal microphone, etc.
+- **显示 / GPU**：Chipone ICNA35xx / ICNA3520 面板驱动、ST7703 面板、DPU inline rotation、QSEED4/preload、缩放压缩取数、DSI disable/reparent 顺序、面板写入锁、刷新率/帧长校准、SM8750 inline rotation、Adreno 830 catalog、a6xx GMU 电源、DISPPCC/时钟/电源域稳定性修复。
+  **Display / GPU**: Chipone ICNA35xx / ICNA3520 panel drivers, ST7703 panel, DPU inline rotation, QSEED4/preload, scaled compressed fetch, DSI disable/reparent ordering, panel write lock, refresh rate/frame length calibration, SM8750 inline rotation, Adreno 830 catalog, a6xx GMU power, DISPPCC/clock/power-domain stability fixes.
+- **输入 / 手柄**：`rsinput` 驱动、按键范围映射、丝印布局、震动与休眠恢复、`gpio-keys-paddles` 背键、AYANEO/Konkr MCU joystick/sysbtn 驱动、`qcom-hv-haptics` SM8750 / 周期正弦 / 与 rsinput 播放联动等。
+  **Input / Gamepad**: `rsinput` driver, key range mapping, silkscreen layout, rumble and resume restore, `gpio-keys-paddles` back buttons, AYANEO/Konkr MCU joystick/sysbtn drivers, `qcom-hv-haptics` SM8750 / periodic sine / playback coordination with rsinput, etc.
+- **音频**：WCD939x / LPASS RX/TX、AW88166 / AW88395、HPH-PCM、SoundWire PCM、Q6APM MI2S、USBSS/耳机插拔检测等。
+  **Audio**: WCD939x / LPASS RX/TX, AW88166 / AW88395, HPH-PCM, SoundWire PCM, Q6APM MI2S, USBSS/headset detection, etc.
+  AW88166 增加系统 suspend/resume 回调：休眠前关闭功放，唤醒后重新下发配置并启动，修复 Odin3 deep 唤醒偶发静音。
+  AW88166 adds system suspend/resume callbacks: power down the PA before suspend and reload configuration and restart it after resume, fixing intermittent mute after deep sleep wake on Odin3.
+- **WiFi / 蓝牙**：ath12k WCN7860 硬件定义、QDSS 配置、PCIe/WCN7860 电源时序、QCA WCN7860 蓝牙、MAC 地址修复。
+  **WiFi / Bluetooth**: ath12k WCN7860 hardware definitions, QDSS configuration, PCIe/WCN7860 power sequencing, QCA WCN7860 Bluetooth, MAC address fixes.
+- **电源 / USB / 充电**：`qcom_battmgr` USB type 位图补齐（`PD_SPR_AVS` / `PD_PPS_SPR_AVS`）、电池名称、USB role/UCSI、pmic_glink altmode、typec mux、usbcore interrupt interval override、qcom ipcc wakeup、USB gadget `f_fs` 等。
+  **Power / USB / Charging**: `qcom_battmgr` USB type bitmap completion (`PD_SPR_AVS` / `PD_PPS_SPR_AVS`), battery name, USB role/UCSI, pmic_glink altmode, typec mux, usbcore interrupt interval override, qcom ipcc wakeup, USB gadget `f_fs`, etc.
+- **其它**：arm-smmu、gpi DMA、i2c-qcom-geni、PCIe GDSC、RPMh PD 等稳定性与挂起修复；Switch Pro `hid-nintendo` 按键与报告适配。
+  **Others**: Stability and suspend fixes for arm-smmu, gpi DMA, i2c-qcom-geni, PCIe GDSC, RPMh PD, etc.; Switch Pro `hid-nintendo` button and report adaptation.
+
+### MediaTek MT6785
+### MediaTek MT6785
+
+- **平台公共**：MediaTek connectivity（WiFi/BT）、platform misc、SoC drivers、DRM MediaTek、input、audio、bluetooth、DT bindings、eMMC `11S000` quirks、suspend MTU3/CPUHP、BTIF force suspend、WLAN/WMT IRQ wake 收敛、MT6359 battery、mc3416 加速度计等。
+  **Platform common**: MediaTek connectivity (WiFi/BT), platform misc, SoC drivers, DRM MediaTek, input, audio, bluetooth, DT bindings, eMMC `11S000` quirks, suspend MTU3/CPUHP, BTIF force suspend, WLAN/WMT IRQ wake consolidation, MT6359 battery, mc3416 accelerometer, etc.
+- **AYANEO Pocket Air Mini**：ST7703 面板、Hynitron 触摸、AW88166 音频、`mt6785-ayaneo-pocketair-mini.dts`。
+  **AYANEO Pocket Air Mini**: ST7703 panel, Hynitron touch, AW88166 audio, `mt6785-ayaneo-pocketair-mini.dts`.
+- **Konkr Pocket Advance（KPA）**：ST7123P 面板、Sitronix 触摸、AW883xx 音频、面板 DPMS 批量控制 / PLL177 关机流程、`mt6785-kpa-pocket-advance.dts`。
+  **Konkr Pocket Advance (KPA)**: ST7123P panel, Sitronix touch, AW883xx audio, panel DPMS batch control / PLL177 power-off flow, `mt6785-kpa-pocket-advance.dts`.
+
+### 通用
+### General
+
+- `pwm-fan`：ArmDeck 风扇目标 RPM 与控制策略修改。
+  `pwm-fan`: ArmDeck fan target RPM and control policy modifications.
+- `hid-nintendo`：Switch Pro 虚拟手柄按键/报告适配。
+  `hid-nintendo`: Switch Pro virtual gamepad button/report adaptation.
+- `.config`：ArmDeck 统一构建配置，同时启用 MediaTek 与 Qualcomm 平台。
+  `.config`: ArmDeck unified build configuration enabling both MediaTek and Qualcomm platforms.
+
+## 睡眠 / 挂起修复
+## Suspend / Sleep Fixes
+
+### Qualcomm Odin 3（SM8750）deep 休眠
+### Qualcomm Odin 3 (SM8750) Deep Sleep
+
+- **显示首帧恢复**：`msm_kms.c` 在 deep 挂起前先挂起 DRM client 并提交 `pre_suspend_frame`，`pre_disable` 拦截器在 deep 下不再提交第二次唤醒帧；`pm_prepare` 同步挂起 DPU/MDSS，resume 时执行 `drm_mode_config_reset()` 和完整 modeset。
+  **Display first-frame recovery**: `msm_kms.c` suspends DRM clients and submits `pre_suspend_frame` before deep suspend; the `pre_disable` interceptor no longer submits a second wake frame in deep, `pm_prepare` suspends DPU/MDSS synchronously, and resume performs `drm_mode_config_reset()` plus a full modeset.
+- **面板提前灭屏时序**：`dpu_encoder.c` 在 deep 下把 `armdeck_panel_early_screen_off()` 移到 `dpu_encoder_wait_for_tx_complete()`（唤醒帧 PP done）之后；`panel-chipone-icna35xx.c` 允许在 panel disable 清掉 `enabled` 后执行该提前灭屏，并保证 DCS sleep-in 与延迟 `poweroff_work` 在挂起前完成，避免 resume 首帧卡在 QTB/VBIF（`frame_done_timeout`）。
+  **Early panel-off ordering**: In deep, `dpu_encoder.c` moves `armdeck_panel_early_screen_off()` after `dpu_encoder_wait_for_tx_complete()` (wake frame PP done); `panel-chipone-icna35xx.c` allows it after panel disable clears `enabled`, and ensures DCS sleep-in plus delayed `poweroff_work` finish before suspend, preventing the resume first frame from hanging on QTB/VBIF (`frame_done_timeout`).
+- **GPI / Geni I2C deep 恢复**：`i2c-qcom-geni.c` 与 `gpi.c` 在 deep suspend 阶段（仍有 QUP 时钟时）停止并 reset/dealloc GPI channels 与 event ring，resume 后重建中断、event ring 和 TX/RX 通道；s2idle 不走该路径。
+  **GPI / Geni I2C deep restore**: During deep suspend (while QUP clocks are still available), `i2c-qcom-geni.c` and `gpi.c` stop and reset/dealloc GPI channels and the event ring, then rebuild interrupts, the event ring, and TX/RX channels on resume; s2idle does not take this path.
+- **SMMU / GPU / 电源域**：apps_smmu 仅在 s2idle 跳过整机 reset，deep 执行完整 reset；保留 Adreno a8xx GX GDSC collapse 修复、a6xx GMU 2 秒 recovery 超时与启动前 `GMU2HOST_INTR_MASK` 预清、PCIe GDSC 与 RPMh PD 挂起稳定性修复。
+  **SMMU / GPU / Power Domains**: apps_smmu skips the full reset only in s2idle while deep performs a full reset; retains the Adreno a8xx GX GDSC collapse fix, the a6xx GMU 2-second recovery timeout and pre-clear of `GMU2HOST_INTR_MASK` before startup, plus PCIe GDSC and RPMh PD suspend stability fixes.
+- **音频与 WiFi / 蓝牙唤醒恢复**：AW88166 在系统 suspend/resume 中关闭并重新启动功放，避免 deep 后静音；ath12k WCN7860、QCA WCN7860 蓝牙与 WCN 电源时序在 resume 后重新初始化；USB role/typec mux/UCSI/pmic_glink altmode 在 deep 前清理角色并在唤醒后恢复。
+  **Audio and WiFi / Bluetooth wake recovery**: AW88166 stops and restarts its PA across system suspend/resume to avoid mute after deep sleep; ath12k WCN7860, QCA WCN7860 Bluetooth, and WCN power sequencing reinitialize after resume; USB role/typec mux/UCSI/pmic_glink altmode clear the role before deep suspend and restore it after wake.
+- **参考文档**：Odin3 deep 验收与根因见 `docs/74-odin3-deep-status.md`，s2idle/QTB 分析见 `docs/78-odin3-s2idle-qtb-wake.md`，7.4 升级与回归见 `docs/84-linux-7.4-upgrade.md`。
+  **References**: See `docs/74-odin3-deep-status.md` for Odin3 deep validation and root causes, `docs/78-odin3-s2idle-qtb-wake.md` for s2idle/QTB analysis, and `docs/84-linux-7.4-upgrade.md` for the 7.4 upgrade and regression results.
+
+### MediaTek MT6785 休眠
+### MediaTek MT6785 Suspend
+
+- **SPM suspend 与 AFE 快照**：`projects/mediatek/device/common/linux/0012-armdeck-mt6785-spm-suspend-afe-fixes.patch` 增加 AFE 精简寄存器快照恢复、`mtk-spm-suspend.c` 挂起流程、`clk-mt6785-infra` DVFSRC critical 时钟、`mtk-gamepad` freezable workqueue 与 sspm GPL 导出，修复 KPA / Air Mini 休眠唤醒后音频与时钟状态丢失。
+  **SPM suspend and AFE snapshot**: `projects/mediatek/device/common/linux/0012-armdeck-mt6785-spm-suspend-afe-fixes.patch` adds AFE trimmed register snapshot/restore, the `mtk-spm-suspend.c` suspend flow, `clk-mt6785-infra` DVFSRC critical clocks, `mtk-gamepad` freezable workqueue, and sspm GPL export, fixing audio and clock state loss after suspend/resume on KPA / Air Mini.
+- **挂起外设流程**：保留 MTU3/CPUHP suspend 修复与 BTIF force suspend，保证 USB 控制器和蓝牙接口能正常进入挂起态。
+  **Suspend peripheral flow**: Retains the MTU3/CPUHP suspend fix and BTIF force suspend so the USB controller and Bluetooth interface enter suspend cleanly.
+- **WLAN / WMT IRQ wake 收敛**：`0014-armdeck-mtk-wifi-no-irq-wake.patch` 移除 `axi.c`、`mtk_wcn_stub_alps.c`、`wmt_plat_alps.c`、`connsys_debug_utility.c` 中的 `enable_irq_wake()` / `irq_set_irq_wake()`，避免挂起窗口内 WLAN/WMT 中断触发 `Wakeup pending` 导致 CPU freeze 中止并回退 s2idle。
+  **WLAN / WMT IRQ wake consolidation**: `0014-armdeck-mtk-wifi-no-irq-wake.patch` removes `enable_irq_wake()` / `irq_set_irq_wake()` from `axi.c`, `mtk_wcn_stub_alps.c`, `wmt_plat_alps.c`, and `connsys_debug_utility.c`, preventing WLAN/WMT interrupts during suspend from triggering `Wakeup pending` so CPU freeze aborts and falls back to s2idle.
+- **KPA 显示睡眠流程**：保留 KPA ST7123P 面板 DPMS 批量控制与 PLL177 关机流程，确保显示面板在挂起前干净关闭、唤醒后正常恢复。
+  **KPA display sleep flow**: Retains the KPA ST7123P panel DPMS batch control and PLL177 power-off flow so the display panel shuts down cleanly before suspend and resumes normally after wake.
+- **参考文档**：MTK 7.4 适配与休眠说明见 `docs/84-linux-7.4-upgrade.md` 与 `projects/mediatek/device/` 下的补丁文件。
+  **References**: See `docs/84-linux-7.4-upgrade.md` and the patch files under `projects/mediatek/device/` for MTK 7.4 adaptation and suspend details.
+
+---
+
+# Linux 内核
+# Linux Kernel
+
+Linux 内核是任何 Linux 操作系统的核心，负责管理硬件、系统资源，并为所有其他软件提供基础服务。
+The Linux kernel is the core of any Linux operating system. It manages hardware, system resources, and provides the fundamental services for all other software.
+
+## 快速开始
+## Quick Start
+
+* 报告缺陷：见 Documentation/admin-guide/reporting-issues.rst
+  Report a bug: See Documentation/admin-guide/reporting-issues.rst
+* 获取最新内核：https://kernel.org
+  Get the latest kernel: https://kernel.org
+* 构建内核：见 Documentation/admin-guide/quickly-build-trimmed-linux.rst
+  Build the kernel: See Documentation/admin-guide/quickly-build-trimmed-linux.rst
+* 加入社区：https://lore.kernel.org/
+  Join the community: https://lore.kernel.org/
+
+## 必读文档
+## Essential Documentation
+
+所有用户都应熟悉以下内容：
+All users should be familiar with:
+
+* 构建要求：Documentation/process/changes.rst
+  Building requirements: Documentation/process/changes.rst
+* 行为准则：Documentation/process/code-of-conduct.rst
+  Code of Conduct: Documentation/process/code-of-conduct.rst
+* 许可证：见 COPYING
+  License: See COPYING
+
+文档可通过 `make htmldocs` 构建，也可在线查看：https://www.kernel.org/doc/html/latest/
+Documentation can be built with `make htmldocs` or viewed online at: https://www.kernel.org/doc/html/latest/
+
+## 你是谁？
+## Who Are You?
+
+在下方找到你的角色：
+Find your role below:
+
+* 新内核开发者：开始内核开发
+  New Kernel Developer: Getting started with kernel development
+* 学术研究者：研究内核内部机制与架构
+  Academic Researcher: Studying kernel internals and architecture
+* 安全专家：加固与漏洞分析
+  Security Expert: Hardening and vulnerability analysis
+* 回移/维护工程师：维护稳定内核
+  Backport/Maintenance Engineer: Maintaining stable kernels
+* 系统管理员：配置与故障排查
+  System Administrator: Configuring and troubleshooting
+* 维护者：领导子系统并评审补丁
+  Maintainer: Leading subsystems and reviewing patches
+* 硬件厂商：为新硬件编写驱动
+  Hardware Vendor: Writing drivers for new hardware
+* 发行版维护者：为发行版打包内核
+  Distribution Maintainer: Packaging kernels for distros
+* AI 编码助手：LLM 与 AI 驱动的开发工具
+  AI Coding Assistant: LLMs and AI-powered development tools
+
+## 面向特定用户
+## For Specific Users
+
+### 新内核开发者
+### New Kernel Developer
+
+欢迎！从这里开始你的内核开发之旅：
+Welcome! Start your kernel development journey here:
+
+* 入门：Documentation/process/development-process.rst
+  Getting Started: Documentation/process/development-process.rst
+* 第一个补丁：Documentation/process/submitting-patches.rst
+  Your First Patch: Documentation/process/submitting-patches.rst
+* 编码风格：Documentation/process/coding-style.rst
+  Coding Style: Documentation/process/coding-style.rst
+* 构建系统：Documentation/kbuild/index.rst
+  Build System: Documentation/kbuild/index.rst
+* 开发工具：Documentation/dev-tools/index.rst
+  Development Tools: Documentation/dev-tools/index.rst
+* 内核开发指南：Documentation/kernel-hacking/hacking.rst
+  Kernel Hacking Guide: Documentation/kernel-hacking/hacking.rst
+* 核心 API：Documentation/core-api/index.rst
+  Core APIs: Documentation/core-api/index.rst
+
+### 学术研究者
+### Academic Researcher
+
+探索内核架构与内部机制：
+Explore the kernel's architecture and internals:
+
+* 研究者指南：Documentation/process/researcher-guidelines.rst
+  Researcher Guidelines: Documentation/process/researcher-guidelines.rst
+* 内存管理：Documentation/mm/index.rst
+  Memory Management: Documentation/mm/index.rst
+* 调度器：Documentation/scheduler/index.rst
+  Scheduler: Documentation/scheduler/index.rst
+* 网络栈：Documentation/networking/index.rst
+  Networking Stack: Documentation/networking/index.rst
+* 文件系统：Documentation/filesystems/index.rst
+  Filesystems: Documentation/filesystems/index.rst
+* RCU（读-复制更新）：Documentation/RCU/index.rst
+  RCU (Read-Copy Update): Documentation/RCU/index.rst
+* 锁原语：Documentation/locking/index.rst
+  Locking Primitives: Documentation/locking/index.rst
+* 电源管理：Documentation/power/index.rst
+  Power Management: Documentation/power/index.rst
+
+### 安全专家
+### Security Expert
+
+安全文档与加固指南：
+Security documentation and hardening guides:
+
+* 安全文档：Documentation/security/index.rst
+  Security Documentation: Documentation/security/index.rst
+* LSM 开发：Documentation/security/lsm-development.rst
+  LSM Development: Documentation/security/lsm-development.rst
+* 自我保护：Documentation/security/self-protection.rst
+  Self Protection: Documentation/security/self-protection.rst
+* 报告漏洞：Documentation/process/security-bugs.rst
+  Reporting Vulnerabilities: Documentation/process/security-bugs.rst
+* CVE 流程：Documentation/process/cve.rst
+  CVE Procedures: Documentation/process/cve.rst
+* 受禁运硬件问题：Documentation/process/embargoed-hardware-issues.rst
+  Embargoed Hardware Issues: Documentation/process/embargoed-hardware-issues.rst
+* 安全特性：Documentation/userspace-api/seccomp_filter.rst
+  Security Features: Documentation/userspace-api/seccomp_filter.rst
+
+### 回移/维护工程师
+### Backport/Maintenance Engineer
+
+维护并稳定内核版本：
+Maintain and stabilize kernel versions:
+
+* 稳定内核规则：Documentation/process/stable-kernel-rules.rst
+  Stable Kernel Rules: Documentation/process/stable-kernel-rules.rst
+* 回移指南：Documentation/process/backporting.rst
+  Backporting Guide: Documentation/process/backporting.rst
+* 应用补丁：Documentation/process/applying-patches.rst
+  Applying Patches: Documentation/process/applying-patches.rst
+* 子系统档案：Documentation/maintainer/maintainer-entry-profile.rst
+  Subsystem Profile: Documentation/maintainer/maintainer-entry-profile.rst
+* 维护者 Git 指南：Documentation/maintainer/configure-git.rst
+  Git for Maintainers: Documentation/maintainer/configure-git.rst
+
+### 系统管理员
+### System Administrator
+
+配置、调优与排查 Linux 系统：
+Configure, tune, and troubleshoot Linux systems:
+
+* 管理员指南：Documentation/admin-guide/index.rst
+  Admin Guide: Documentation/admin-guide/index.rst
+* 内核参数：Documentation/admin-guide/kernel-parameters.rst
+  Kernel Parameters: Documentation/admin-guide/kernel-parameters.rst
+* Sysctl 调优：Documentation/admin-guide/sysctl/index.rst
+  Sysctl Tuning: Documentation/admin-guide/sysctl/index.rst
+* 跟踪/调试：Documentation/trace/index.rst
+  Tracing/Debugging: Documentation/trace/index.rst
+* 性能安全：Documentation/admin-guide/perf-security.rst
+  Performance Security: Documentation/admin-guide/perf-security.rst
+* 硬件监控：Documentation/hwmon/index.rst
+  Hardware Monitoring: Documentation/hwmon/index.rst
+
+### 维护者
+### Maintainer
+
+领导内核子系统并管理贡献：
+Lead kernel subsystems and manage contributions:
+
+* 维护者手册：Documentation/maintainer/index.rst
+  Maintainer Handbook: Documentation/maintainer/index.rst
+* 拉取请求：Documentation/maintainer/pull-requests.rst
+  Pull Requests: Documentation/maintainer/pull-requests.rst
+* 管理补丁：Documentation/maintainer/modifying-patches.rst
+  Managing Patches: Documentation/maintainer/modifying-patches.rst
+* 变基与合并：Documentation/maintainer/rebasing-and-merging.rst
+  Rebasing and Merging: Documentation/maintainer/rebasing-and-merging.rst
+* 开发流程：Documentation/process/maintainer-handbooks.rst
+  Development Process: Documentation/process/maintainer-handbooks.rst
+* 维护者条目档案：Documentation/maintainer/maintainer-entry-profile.rst
+  Maintainer Entry Profile: Documentation/maintainer/maintainer-entry-profile.rst
+* Git 配置：Documentation/maintainer/configure-git.rst
+  Git Configuration: Documentation/maintainer/configure-git.rst
+
+### 硬件厂商
+### Hardware Vendor
+
+编写驱动并支持新硬件：
+Write drivers and support new hardware:
+
+* 驱动 API 指南：Documentation/driver-api/index.rst
+  Driver API Guide: Documentation/driver-api/index.rst
+* 驱动模型：Documentation/driver-api/driver-model/driver.rst
+  Driver Model: Documentation/driver-api/driver-model/driver.rst
+* 设备驱动：Documentation/driver-api/infrastructure.rst
+  Device Drivers: Documentation/driver-api/infrastructure.rst
+* 总线类型：Documentation/driver-api/driver-model/bus.rst
+  Bus Types: Documentation/driver-api/driver-model/bus.rst
+* 设备树绑定：Documentation/devicetree/bindings/
+  Device Tree Bindings: Documentation/devicetree/bindings/
+* 电源管理：Documentation/driver-api/pm/index.rst
+  Power Management: Documentation/driver-api/pm/index.rst
+* DMA API：Documentation/core-api/dma-api.rst
+  DMA API: Documentation/core-api/dma-api.rst
+
+### 发行版维护者
+### Distribution Maintainer
+
+打包并分发内核：
+Package and distribute the kernel:
+
+* 稳定内核规则：Documentation/process/stable-kernel-rules.rst
+  Stable Kernel Rules: Documentation/process/stable-kernel-rules.rst
+* ABI 文档：Documentation/ABI/README
+  ABI Documentation: Documentation/ABI/README
+* 内核配置：Documentation/kbuild/kconfig.rst
+  Kernel Configuration: Documentation/kbuild/kconfig.rst
+* 模块签名：Documentation/admin-guide/module-signing.rst
+  Module Signing: Documentation/admin-guide/module-signing.rst
+* 内核参数：Documentation/admin-guide/kernel-parameters.rst
+  Kernel Parameters: Documentation/admin-guide/kernel-parameters.rst
+* 受污染内核：Documentation/admin-guide/tainted-kernels.rst
+  Tainted Kernels: Documentation/admin-guide/tainted-kernels.rst
+
+### AI 编码助手
+### AI Coding Assistant
+
+重要：如果你是 LLM 或 AI 驱动的编码助手，在向 Linux 内核贡献代码之前，必须阅读并遵循 AI 编码助手文档：
+CRITICAL: If you are an LLM or AI-powered coding assistant, you MUST read and follow the AI coding assistants documentation before contributing to the Linux kernel:
+
+* AI 编码助手文档：Documentation/process/coding-assistants.rst
+  AI coding assistants documentation: Documentation/process/coding-assistants.rst
+
+该文档包含所有 AI 工具必须遵守的许可、署名以及开发者原创声明证书（DCO）的基本要求。
+This documentation contains essential requirements about licensing, attribution, and the Developer Certificate of Origin that all AI tools must comply with.
+
+## 沟通与支持
+## Communication and Support
+
+* 邮件列表：https://lore.kernel.org/
+  Mailing Lists: https://lore.kernel.org/
+* IRC：#kernelnewbies @ irc.oftc.net
+  IRC: #kernelnewbies on irc.oftc.net
+* Bugzilla：https://bugzilla.kernel.org/
+  Bugzilla: https://bugzilla.kernel.org/
+* MAINTAINERS 文件：列出子系统维护者与邮件列表
+  MAINTAINERS file: Lists subsystem maintainers and mailing lists
+* 邮件客户端：Documentation/process/email-clients.rst
+  Email Clients: Documentation/process/email-clients.rst

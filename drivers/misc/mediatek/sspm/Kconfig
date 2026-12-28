@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-2.0
+config MTK_TINYSYS_SSPM_SUPPORT
+	tristate "MediaTek SSPM support"
+	depends on ARCH_MEDIATEK
+	help
+	  MediaTek System Sleep Power Manager coprocessor interface.

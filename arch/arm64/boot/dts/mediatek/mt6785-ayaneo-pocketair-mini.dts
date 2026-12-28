@@ -1,0 +1,1194 @@
+// SPDX-License-Identifier: (GPL-2.0 OR MIT)
+// Copyright (c) 2026 ArmDeck
+/*
+ * AYANEO Pocket Air Mini (MediaTek MT6785 / project k85v1_64)
+ *
+ * Draft for mainline (mt6785-mainline fork).
+ * Hardware described from the stock vendor DTB (line刷包 boot.img),
+ * Hardware described from the stock vendor DTB (line flash-package boot.img),
+ * structure based on mt6785-realme-nemo.dts / mt6785-xiaomi-begonia.dts.
+ *
+ * Items marked TODO are not yet confirmed against hardware.
+ */
+
+/dts-v1/;
+#include <dt-bindings/pinctrl/mediatek,mt6785-pinfunc.h>
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/regulator/mediatek,mt6360-regulator.h>
+#include <dt-bindings/usb/pd.h>
+#include <dt-bindings/iio/adc/mediatek,mt6359-auxadc.h>
+#include <dt-bindings/thermal/mediatek,lvts-thermal.h>
+#include <dt-bindings/thermal/thermal.h>
+
+#include "mt6785.dtsi"
+#include "mt6359.dtsi"
+
+/ {
+	model = "AYANEO Pocket Air Mini";
+	compatible = "ayaneo,pocketair-mini", "mediatek,mt6785";
+	chassis-type = "handset";
+
+	memory@40000000 {
+		device_type = "memory";
+		/* Was 0x3e605000 (ends 0x7e605000); the LK framebuffer at
+		 * 0x7ee50000 lies above that. LK rewrites /memory at runtime, but
+		 * keep this covering the framebuffer for sanity. */
+		reg = <0x0 0x40000000 0x0 0x40000000>;
+	};
+
+	aliases {
+		serial0 = &uart0;
+		/* Pin mmc host numbering: without these aliases the kernel
+		 * assigns ids in probe order, so mmcblk0/mmcblk1 swap between
+		 * the eMMC and the SD card depending on what is inserted.
+		 */
+		mmc0 = &mmc0;	/* eMMC */
+		mmc1 = &mmc1;	/* SD card */
+	};
+
+	/*
+	 * LK framebuffer, kept for early fbcon logs (see atag,videolfb-fb_base_l).
+	 * lk pins this address (platform/mt6785/platform.c), so it matches the
+	 * value in the atag and in u-boot's device tree.
+	 */
+	framebuffer@7ed90000 {
+		compatible = "simple-framebuffer";
+		reg = <0x0 0x7ed90000 0x0 (1280 * 960 * 4)>;
+		width = <1280>;
+		height = <960>;
+		stride = <(1280 * 4)>;
+		format = "a8r8g8b8";
+	};
+
+	chosen {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		/* 设备专属 cmdline：面板原生 1280x960 横屏，不需要旋转。 */
+		/* Device-specific cmdline: panel native 1280x960 landscape, no rotation needed. */
+		bootargs = "fbcon=rotate:0 clk_ignore_unused pd_ignore_unused fw_devlink=off";
+	};
+
+	/* needed by Little Kernel */
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		consys_reserved: consys-reserve-memory {
+			compatible = "mediatek,consys-reserve-memory";
+			no-map;
+			size = <0x0 0x400000>;
+			alignment = <0x0 0x1000000>;
+			alloc-ranges = <0x0 0x40000000 0x0 0x80000000>;
+		};
+
+		wifi_reserved: wifi-reserve-memory {
+			compatible = "shared-dma-pool";
+			no-map;
+			size = <0x0 0x300000>;
+			alignment = <0x0 0x1000000>;
+			alloc-ranges = <0x0 0x40000000 0x0 0x80000000>;
+		};
+
+		sspm_reserved: sspm-reserve-memory {
+			compatible = "mediatek,reserve-memory-sspm_share";
+			no-map;
+			size = <0x0 0x510000>;
+			alignment = <0x0 0x10000>;
+			alloc-ranges = <0x0 0x40000000 0x0 0x60000000>;
+		};
+	};
+
+	pgclk: pg-clk {
+		compatible = "mediatek,mt6785-pg-clk";
+		reg = <0x0 0x10006000 0x0 0x1000>,
+		      <0x0 0x10001000 0x0 0x1000>;
+		#clock-cells = <0>;
+	};
+
+	consys: consys@18002000 {
+		compatible = "mediatek,mt6785-consys";
+		#address-cells = <2>;
+		#size-cells = <2>;
+		reg = <0x0 0x18002000 0x0 0x1000>,
+		      <0x0 0x10007000 0x0 0x100>,
+		      <0x0 0x10001000 0x0 0x1000>,
+		      <0x0 0x10006000 0x0 0x1000>,
+		      <0x0 0x18007000 0x0 0x1000>,
+		      <0x0 0x180b1000 0x0 0x1000>,
+		      <0x0 0x180a3000 0x0 0x1000>,
+		      <0x0 0x180a5000 0x0 0x800>,
+		      <0x0 0x180c1000 0x0 0x1000>,
+		      <0x0 0x18004000 0x0 0x1000>,
+		      <0x0 0x1024c000 0x0 0x40>,
+		      <0x0 0x10003000 0x0 0x1000>;
+		interrupts = <GIC_SPI 0x141 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_SPI 0x4e IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_SPI 0x143 IRQ_TYPE_EDGE_RISING>;
+		clocks = <&pgclk>, <&infracfg CLK_INFRA_CCIF4_AP>;
+		clock-names = "conn", "ccif";
+		vcn18-supply = <&mt6359_vcn18_ldo_reg>;
+		vcn33_1_wifi-supply = <&mt6359_vcn33_1_ldo_reg>;
+		vcn33_2_wifi-supply = <&mt6359_vcn33_2_ldo_reg>;
+		memory-region = <&consys_reserved>;
+		status = "okay";
+	};
+
+	wifi: wifi@18000000 {
+		compatible = "mediatek,wifi";
+		reg = <0x0 0x18000000 0x0 0x100000>;
+		interrupts = <GIC_SPI 0x142 IRQ_TYPE_LEVEL_LOW>;
+		memory-region = <&wifi_reserved>;
+		status = "okay";
+	};
+
+	sspm@10400000 {
+		compatible = "mediatek,sspm";
+		reg = <0x0 0x10400000 0x0 0x28000>,
+		      <0x0 0x10440000 0x0 0x10000>,
+		      <0x0 0x10450000 0x0 0x100>,
+		      <0x0 0x10451000 0x0 0x8>,
+		      <0x0 0x10460000 0x0 0x100>,
+		      <0x0 0x10461000 0x0 0x8>,
+		      <0x0 0x10470000 0x0 0x100>,
+		      <0x0 0x10471000 0x0 0x8>,
+		      <0x0 0x10480000 0x0 0x100>,
+		      <0x0 0x10481000 0x0 0x8>,
+		      <0x0 0x10490000 0x0 0x100>,
+		      <0x0 0x10491000 0x0 0x8>;
+		reg-names = "sspm_base", "cfgreg",
+			    "mbox0_base", "mbox0_ctrl",
+			    "mbox1_base", "mbox1_ctrl",
+			    "mbox2_base", "mbox2_ctrl",
+			    "mbox3_base", "mbox3_ctrl",
+			    "mbox4_base", "mbox4_ctrl";
+		interrupts = <GIC_SPI 0xe8 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 0xeb IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 0xec IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 0xed IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 0xee IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 0xef IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "ipc", "mbox0", "mbox1", "mbox2", "mbox3", "mbox4";
+		memory-region = <&sspm_reserved>;
+		sspm_mem_key = "mediatek,reserve-memory-sspm_share";
+		sspm_mem_tbl = <0x0 0x100100 0x1 0x300 0x2 0xc00 0x3 0x1800
+				0x4 0x1000 0x5 0x1800 0x6 0x400000 0x7 0x9000
+				0x8 0x1000>;
+		sspm_share_buffer_supported;
+		status = "okay";
+	};
+
+	backlight: backlight {
+		compatible = "pwm-backlight";
+		pwms = <&pwm1 0 1000000>;
+		brightness-levels = <0 4 8 16 32 64 128 255>;
+		default-brightness-level = <6>;
+		power-supply = <&mt6359_vio18_ldo_reg>;
+	};
+
+	/* DB3505 fan: power + level-shifter enable, PWM0, fg tach (optional). */
+	fan_controller: fan-controller {
+		compatible = "mediatek,db3505_fan";
+		power-gpios = <&pio 22 GPIO_ACTIVE_HIGH>;
+		shift_en-gpios = <&pio 23 GPIO_ACTIVE_HIGH>;
+		fg-gpios = <&pio 40 GPIO_ACTIVE_HIGH>;
+		pwms = <&pwm0 0 40000>;
+	};
+};
+
+&cci {
+	proc-supply = <&mt6359_vproc2_buck_reg>;
+};
+
+&cpu0 {
+	proc-supply = <&mt6359_vproc2_buck_reg>;
+	#cooling-cells = <2>;
+};
+&cpu1 { proc-supply = <&mt6359_vproc2_buck_reg>; };
+&cpu2 { proc-supply = <&mt6359_vproc2_buck_reg>; };
+&cpu3 { proc-supply = <&mt6359_vproc2_buck_reg>; };
+&cpu4 { proc-supply = <&mt6359_vproc2_buck_reg>; };
+&cpu5 { proc-supply = <&mt6359_vproc2_buck_reg>; };
+&cpu6 { proc-supply = <&mt6359_vproc1_buck_reg>; };
+&cpu7 { proc-supply = <&mt6359_vproc1_buck_reg>; };
+
+/* ---- Display: gamma0 -> dsi0 -> ST7703 panel ----
+ * The mt6785 DDP path normally is gamma -> postmask -> dither -> dsi, but this
+ * kernel ships no dither/postmask platform drivers, so those blocks can never
+ * register as DRM components and the whole component master waits forever.
+ * Bypass them (HW default is bypass) and wire gamma -> dsi directly.
+ */
+&postmask0 {
+	status = "disabled";
+};
+
+&dither0 {
+	status = "disabled";
+};
+
+&gamma0_out {
+	/* Disconnected: gamma no longer feeds dsi0 (dither/postmask have no drivers). */
+	status = "disabled";
+};
+
+&rdma0_out {
+	remote-endpoint = <&dsi0_in>;
+};
+
+&dsi0 {
+	status = "okay";
+
+	panel: panel@0 {
+		compatible = "ayaneo,pocketair-mini-panel", "sitronix,st7703";
+		reg = <0>;
+
+		/* 面板原生 1280x960 横向，与机身同向；对应 LK 的 rotation=0。
+		 * Panel native 1280x960 landscape, same orientation as body; corresponds to LK rotation=0.
+		 * 显式声明，让 DRM connector 暴露 "panel orientation: Normal"。
+		 * Declared explicitly so DRM connector exposes "panel orientation: Normal".
+		 */
+		rotation = <0>;
+
+		backlight = <&backlight>;
+		/* reset-gpios 暂时去掉：pio44 是占位值（未确认），
+		 * reset-gpios temporarily removed: pio44 is a placeholder value (unconfirmed),
+		 * 错误的 reset 会让面板一直停在未初始化状态。
+		 * a wrong reset keeps the panel stuck in an uninitialized state.
+		 */
+
+		vcc-supply = <&mt6359_vio18_ldo_reg>;
+		iovcc-supply = <&mt6359_vio18_ldo_reg>;
+
+		pinctrl-names = "default";
+		pinctrl-0 = <&panel_pins>;
+
+		port {
+			panel_in: endpoint {
+				remote-endpoint = <&dsi0_out>;
+			};
+		};
+	};
+};
+
+&dsi0_in {
+	remote-endpoint = <&rdma0_out>;
+};
+
+&dsi0_out {
+	remote-endpoint = <&panel_in>;
+};
+
+&mipi_tx0 {
+	/* Required by dsi0 (phys = <&mipi_tx0>). */
+	status = "okay";
+};
+
+&pwm0 {
+	/* DB3505 fan PWM: 25 kHz, period 40 us. */
+	status = "okay";
+};
+
+&pwm1 {
+	status = "okay";
+};
+
+&gpu {
+	mali-supply = <&mt6359_vgpu11_buck_reg>;
+	status = "okay";
+};
+
+&mfg {
+	domain-supply = <&mt6359_vpu_buck_reg>;
+};
+
+&mfg_async {
+	domain-supply = <&mt6359_vgpu11_buck_reg>;
+};
+
+/*
+ * CONN is owned by the pg_conn clock provider (driven by the vendor WMT
+ * driver through the "conn" clock), not by this genpd.  If genpd models it
+ * too, of_genpd_sync_state() powers it off as an "unused" domain when the
+ * last SPM consumer (panfrost) probes.  That cuts power to the CONNSYS MCU
+ * and silently kills WiFi/Bluetooth until reboot.  Keep it out of genpd.
+ */
+&spm {
+	power-domain@2 {
+		status = "disabled";
+	};
+};
+
+/* ---- Touch: Hynitron CST66xx on i2c0 @ 0x5A ---- */
+
+&pio {
+	i2c0_pins: i2c0-pins {
+		pins {
+			pinmux = <PINMUX_GPIO51__FUNC_SCL0>,
+				 <PINMUX_GPIO52__FUNC_SDA0>;
+			bias-pull-up;
+		};
+	};
+};
+
+&i2c0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c0_pins>;
+	clock-frequency = <400000>;
+	status = "okay";
+
+	touchscreen@5a {
+		compatible = "hyn,66xx";
+		reg = <0x5a>;
+		interrupt-parent = <&pio>;
+		interrupts = <1 IRQ_TYPE_EDGE_FALLING>;
+		reset-gpios = <&pio 2 GPIO_ACTIVE_HIGH>;
+		irq-gpios = <&pio 1 GPIO_ACTIVE_HIGH>;
+		max-touch-number = <10>;
+		display-coords = <0 0 1280 960>;
+		pos-swap = <0>;
+		posx-reverse = <0>;
+		posy-reverse = <0>;
+		vcc_i2c-supply = <&mt6360_vtp_ldo_reg>;
+		hyn,vcc-i2c-microvolt = <2800000>;
+	};
+};
+
+/* ---- Sub-PMIC / charger / TCPC ---- */
+
+&i2c5 {
+	clock-frequency = <3400000>;
+
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c5_pins>;
+
+	status = "okay";
+
+	pmic@34 {
+		compatible = "mediatek,mt6360";
+		reg = <0x34>;
+
+		interrupts-extended = <&pio 16 IRQ_TYPE_EDGE_FALLING>;
+		interrupt-names = "IRQB";
+		interrupt-controller;
+		#interrupt-cells = <1>;
+
+		pinctrl-names = "default";
+		pinctrl-0 = <&mt6360_pins>;
+
+		adc {
+			compatible = "mediatek,mt6360-adc";
+			#io-channel-cells = <1>;
+		};
+
+		charger {
+			compatible = "mediatek,mt6360-chg";
+			richtek,vinovp-microvolt = <14500000>;
+
+			otg_vbus_regulator: usb-otg-vbus-regulator {
+				regulator-name = "usb-otg-vbus";
+				regulator-max-microvolt = <5825000>;
+				regulator-min-microvolt = <4425000>;
+			};
+		};
+
+		regulator {
+			compatible = "mediatek,mt6360-regulator";
+			LDO_VIN3-supply = <&mt6360_vdram1_reg>;
+
+			buck1 {
+				regulator-name = "vapu";
+				regulator-min-microvolt = <300000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-allowed-modes = <MT6360_OPMODE_NORMAL
+							   MT6360_OPMODE_LP
+							   MT6360_OPMODE_ULP>;
+			};
+
+			mt6360_vdram1_reg: buck2 {
+				regulator-name = "vdram1";
+				regulator-min-microvolt = <300000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-allowed-modes = <MT6360_OPMODE_NORMAL
+							   MT6360_OPMODE_LP
+							   MT6360_OPMODE_ULP>;
+			};
+
+			mt6360_vfp_ldo_reg: ldo1 {
+				regulator-name = "vfp";
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+				regulator-always-on;
+				regulator-allowed-modes = <MT6360_OPMODE_NORMAL
+							   MT6360_OPMODE_LP>;
+			};
+
+			mt6360_vtp_ldo_reg: ldo2 {
+				regulator-name = "vtp";
+				regulator-min-microvolt = <2800000>;
+				regulator-max-microvolt = <2800000>;
+				regulator-always-on;
+				regulator-allowed-modes = <MT6360_OPMODE_NORMAL
+							   MT6360_OPMODE_LP>;
+			};
+
+			mt6360_vmc_ldo_reg: ldo3 {
+				regulator-name = "vmc";
+				regulator-min-microvolt = <2700000>;
+				regulator-max-microvolt = <3600000>;
+				regulator-allowed-modes = <MT6360_OPMODE_NORMAL
+							   MT6360_OPMODE_LP>;
+			};
+
+			mt6360_vmch_ldo_reg: ldo5 {
+				regulator-name = "vmch";
+				regulator-min-microvolt = <2700000>;
+				regulator-max-microvolt = <3600000>;
+				regulator-allowed-modes = <MT6360_OPMODE_NORMAL
+							   MT6360_OPMODE_LP>;
+			};
+
+			ldo6 {
+				regulator-name = "vmddr";
+				regulator-min-microvolt = <500000>;
+				regulator-max-microvolt = <2100000>;
+				regulator-allowed-modes = <MT6360_OPMODE_NORMAL
+							   MT6360_OPMODE_LP>;
+				regulator-always-on;
+			};
+
+			ldo7 {
+				regulator-name = "vdram2";
+				regulator-min-microvolt = <500000>;
+				regulator-max-microvolt = <2100000>;
+				regulator-allowed-modes = <MT6360_OPMODE_NORMAL
+							   MT6360_OPMODE_LP>;
+				regulator-always-on;
+			};
+		};
+
+		tcpc {
+			compatible = "mediatek,mt6360-tcpc";
+
+			interrupts-extended = <&pio 7 IRQ_TYPE_EDGE_FALLING>;
+			interrupt-names = "PD_IRQB";
+
+			connector {
+				compatible = "usb-c-connector";
+				label = "USB-C";
+				data-role = "dual";
+				op-sink-microwatt = <10000000>;
+				power-role = "dual";
+				try-power-role = "sink";
+
+				source-pdos = <PDO_FIXED(5000, 1500,
+							 PDO_FIXED_DUAL_ROLE |
+							 PDO_FIXED_DATA_SWAP)>;
+				sink-pdos = <PDO_FIXED(5000, 2000,
+						       PDO_FIXED_DUAL_ROLE |
+						       PDO_FIXED_DATA_SWAP)>;
+
+				port {
+					typec_con_hs: endpoint {
+						remote-endpoint = <&mtu3_hs0_role_sw>;
+					};
+				};
+			};
+		};
+	};
+};
+
+/* ---- eMMC (MSDC0) ---- */
+&mmc0 {
+	bus-width = <8>;
+	/* Air Mini eMMC: HS200 200MHz gives data CRC errors on mainline.
+	 * Try HS200 at 100MHz (TODO "100MHz quirk"). */
+	max-frequency = <100000000>;
+	non-removable;
+	cap-mmc-highspeed;
+	mmc-hs200-1_8v;
+	no-sdio;
+	no-sd;
+
+	vmmc-supply = <&mt6359_vemc_ldo_reg>;
+	vqmmc-supply = <&mt6359_vio18_ldo_reg>;
+
+	pinctrl-names = "default", "state_uhs";
+	pinctrl-0 = <&mmc0_pins_default>;
+	pinctrl-1 = <&mmc0_pins_uhs>;
+
+	status = "okay";
+};
+
+&mt6359_vcore_buck_reg {
+	regulator-always-on;
+};
+
+&mt6359_vgpu11_buck_reg {
+	regulator-name = "vgpu";
+	regulator-min-microvolt = <550000>;
+	regulator-max-microvolt = <875000>;
+
+	regulator-coupled-with = <&mt6359_vpu_buck_reg>;
+	regulator-coupled-max-spread = <100000>;
+};
+
+&mt6359_vproc1_buck_reg {
+	regulator-name = "vproc_b";
+	regulator-always-on;
+};
+
+&mt6359_vproc2_buck_reg {
+	regulator-name = "vproc_l";
+	regulator-always-on;
+};
+
+&mt6359_vpu_buck_reg {
+	regulator-name = "vsram_gpu";
+	regulator-min-microvolt = <850000>;
+	regulator-max-microvolt = <975000>;
+
+	regulator-coupled-with = <&mt6359_vgpu11_buck_reg>;
+	regulator-coupled-max-spread = <100000>;
+};
+
+&mt6359_vsram_others_ldo_reg {
+	regulator-name = "vsram_core";
+	regulator-always-on;
+};
+
+&pio {
+	i2c2_pins: i2c2-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO112__FUNC_SCL2>,
+				 <PINMUX_GPIO113__FUNC_SDA2>;
+			bias-pull-up;
+		};
+	};
+
+	i2c5_pins: i2c5-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO28__FUNC_SCL5>,
+				 <PINMUX_GPIO29__FUNC_SDA5>;
+			bias-pull-up;
+		};
+	};
+
+	mt6360_pins: mt6360-pins {
+		pins-interrupt {
+			pinmux = <PINMUX_GPIO7__FUNC_GPIO7>,
+				 <PINMUX_GPIO16__FUNC_GPIO16>;
+			bias-pull-up;
+			input-enable;
+		};
+	};
+
+	gpio85_key_pins: gpio85-key-pins {
+		pins-key {
+			pinmux = <PINMUX_GPIO85__FUNC_GPIO85>;
+			bias-pull-up;
+			input-enable;
+		};
+	};
+
+	/* 音量减键（实测按下时 GPIO59 稳定拉低）。原厂把它当成 KPD 的
+	 * Volume-down key (GPIO59 reliably pulls low when pressed in testing). The stock DTS treats it as KPD's
+	 * KPCOL0 扫描线，但按键另一端直接接地，复用成 GPIO 输入即可，
+	 * KPCOL0 scan line, but the other side of the key is tied to ground, so mux it as a GPIO input;
+	 * 不需要启用整个 keypad 矩阵。
+	 * there is no need to enable the whole keypad matrix.
+	 */
+	vol_keys_pins: vol-keys-pins {
+		pins-vol {
+			pinmux = <PINMUX_GPIO59__FUNC_GPIO59>;
+			/* 该 pin 是 R1R0 型 pull，必须带参数；
+			 * This pin uses an R1R0 type pull and requires a parameter;
+			 * 无参 bias-pull-up 会传 arg=1 导致整组应用失败，
+			 * a parameterless bias-pull-up passes arg=1, causing the whole group to fail to apply,
+			 * 进而让 gpio-keys 探测失败（所有手柄按键消失）。
+			 * which then makes gpio-keys probe fail (all gamepad buttons disappear).
+			 */
+			bias-pull-up = <MTK_PUPD_SET_R1R0_11>;
+			input-enable;
+		};
+	};
+
+	panel_pins: panel-pins {
+		pins-reset {
+			pinmux = <PINMUX_GPIO44__FUNC_GPIO44>;
+		};
+	};
+
+	mmc0_pins_default: mmc0-pins-default {
+		pins-cmd-dat {
+			pinmux = <PINMUX_GPIO167__FUNC_MSDC0_CMD>,
+				 <PINMUX_GPIO168__FUNC_MSDC0_DAT0>,
+				 <PINMUX_GPIO172__FUNC_MSDC0_DAT1>,
+				 <PINMUX_GPIO169__FUNC_MSDC0_DAT2>,
+				 <PINMUX_GPIO177__FUNC_MSDC0_DAT3>,
+				 <PINMUX_GPIO170__FUNC_MSDC0_DAT4>,
+				 <PINMUX_GPIO173__FUNC_MSDC0_DAT5>,
+				 <PINMUX_GPIO171__FUNC_MSDC0_DAT6>,
+				 <PINMUX_GPIO174__FUNC_MSDC0_DAT7>,
+				 <PINMUX_GPIO175__FUNC_MSDC0_DSL>;
+			bias-pull-up = <MTK_PUPD_SET_R1R0_01>;
+			drive-strength = <4>;
+			input-enable;
+		};
+
+		pins-clk {
+			pinmux = <PINMUX_GPIO176__FUNC_MSDC0_CLK>;
+			bias-pull-down = <MTK_PUPD_SET_R1R0_10>;
+			drive-strength = <4>;
+		};
+
+		pins-rst {
+			pinmux = <PINMUX_GPIO178__FUNC_MSDC0_RSTB>;
+			bias-pull-up = <MTK_PUPD_SET_R1R0_01>;
+			drive-strength = <4>;
+		};
+	};
+
+	mmc0_pins_uhs: mmc0-pins-uhs {
+		pins-cmd-dat {
+			pinmux = <PINMUX_GPIO167__FUNC_MSDC0_CMD>,
+				 <PINMUX_GPIO168__FUNC_MSDC0_DAT0>,
+				 <PINMUX_GPIO172__FUNC_MSDC0_DAT1>,
+				 <PINMUX_GPIO169__FUNC_MSDC0_DAT2>,
+				 <PINMUX_GPIO177__FUNC_MSDC0_DAT3>,
+				 <PINMUX_GPIO170__FUNC_MSDC0_DAT4>,
+				 <PINMUX_GPIO173__FUNC_MSDC0_DAT5>,
+				 <PINMUX_GPIO171__FUNC_MSDC0_DAT6>,
+				 <PINMUX_GPIO174__FUNC_MSDC0_DAT7>,
+				 <PINMUX_GPIO175__FUNC_MSDC0_DSL>;
+			bias-pull-up = <MTK_PUPD_SET_R1R0_01>;
+			drive-strength = <4>;
+			input-enable;
+		};
+
+		pins-clk {
+			pinmux = <PINMUX_GPIO176__FUNC_MSDC0_CLK>;
+			bias-pull-down = <MTK_PUPD_SET_R1R0_10>;
+			drive-strength = <4>;
+		};
+
+		pins-rst {
+			pinmux = <PINMUX_GPIO178__FUNC_MSDC0_RSTB>;
+			bias-pull-up = <MTK_PUPD_SET_R1R0_01>;
+			drive-strength = <4>;
+		};
+	};
+};
+
+&pmic {
+	interrupts-extended = <&pio 193 IRQ_TYPE_LEVEL_HIGH>;
+
+	keys {
+		compatible = "mediatek,mt6359-keys";
+
+		power {
+			linux,keycodes = <KEY_POWER>;
+			wakeup-source;
+		};
+
+		/* 音量加键接在 MT6359 的 home key 输入上（原厂 DTBO:
+		 * Volume-up key is wired to MT6359's home key input (stock DTBO:
+		 * mediatek,kpd-sw-rstkey = <0x73> KEY_VOLUMEUP,
+		 * mediatek,kpd-hw-rstkey = <0x11>，LK 用 pmic_detect_homekey 读取）。
+		 * mediatek,kpd-hw-rstkey = <0x11>; LK reads it with pmic_detect_homekey).
+		 */
+		home {
+			linux,keycodes = <KEY_VOLUMEUP>;
+		};
+	};
+
+	accdet {
+		compatible = "mediatek,mt6359-accdet";
+	};
+};
+
+&ssusb {
+	dr_mode = "peripheral";
+	maximum-speed = "high-speed";
+	vbus-supply = <&otg_vbus_regulator>;
+	vusb33-supply = <&mt6359_vusb_ldo_reg>;
+	status = "okay";
+
+	port {
+		mtu3_hs0_role_sw: endpoint {
+			remote-endpoint = <&typec_con_hs>;
+		};
+	};
+};
+
+&xhci {
+	vusb33-supply = <&mt6359_vusb_ldo_reg>;
+	status = "okay";
+};
+
+
+/* ---- SD card (MSDC1 / 11240000) : pinctrl from stock firmware ---- */
+&pio {
+	mmc1_pins_uhs: mmc1-uhs {
+		pins-cmd-dat {
+			pinmux = <PINMUX_GPIO135__FUNC_MSDC1_CMD>,
+				 <PINMUX_GPIO137__FUNC_MSDC1_DAT0>,
+				 <PINMUX_GPIO139__FUNC_MSDC1_DAT1>,
+				 <PINMUX_GPIO138__FUNC_MSDC1_DAT2>,
+				 <PINMUX_GPIO136__FUNC_MSDC1_DAT3>;
+			drive-strength = <3>;
+		};
+		pins-clk {
+			pinmux = <PINMUX_GPIO134__FUNC_MSDC1_CLK>;
+			drive-strength = <3>;
+		};
+	};
+	mmc1_pins_default: mmc1-default {
+		pins-cmd-dat {
+			pinmux = <PINMUX_GPIO135__FUNC_MSDC1_CMD>,
+				 <PINMUX_GPIO137__FUNC_MSDC1_DAT0>,
+				 <PINMUX_GPIO139__FUNC_MSDC1_DAT1>,
+				 <PINMUX_GPIO138__FUNC_MSDC1_DAT2>,
+				 <PINMUX_GPIO136__FUNC_MSDC1_DAT3>;
+			drive-strength = <3>;
+		};
+		pins-clk {
+			pinmux = <PINMUX_GPIO134__FUNC_MSDC1_CLK>;
+			drive-strength = <3>;
+		};
+	};
+};
+
+&mmc1 {
+	status = "okay";
+	bus-width = <4>;
+	max-frequency = <200000000>;
+	cap-sd-highspeed;
+	no-mmc;
+	no-sdio;
+	cd-gpios = <&pio 8 GPIO_ACTIVE_LOW>;
+	pinctrl-names = "default", "state_uhs";
+	pinctrl-0 = <&mmc1_pins_default>;
+	pinctrl-1 = <&mmc1_pins_uhs>;
+	vmmc-supply = <&mt6360_vmch_ldo_reg>;
+	vqmmc-supply = <&mt6360_vmc_ldo_reg>;
+};
+
+/* ---- Audio: MT6660 smart PA on I2C6 + AFE I2S3 ---- */
+
+&i2c6 {
+	clock-frequency = <100000>;
+
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c6_pins>;
+
+	status = "okay";
+
+	speaker_amp: speaker_amp@34 {
+		compatible = "mediatek,mt6660";
+		reg = <0x34>;
+		#sound-dai-cells = <0>;
+	};
+};
+
+&pio {
+	i2c6_pins: i2c6-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO45__FUNC_SCL6>,
+				 <PINMUX_GPIO46__FUNC_SDA6>;
+			bias-pull-up;
+		};
+	};
+
+	i2s3_pins: i2s3-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO67__FUNC_I2S3_LRCK>,
+				 <PINMUX_GPIO68__FUNC_I2S3_DO>,
+				 <PINMUX_GPIO71__FUNC_I2S3_BCK>;
+		};
+	};
+};
+
+/ {
+	sound: sound {
+		compatible = "mediatek,mt6785-mt6359-sound";
+		model = "AYANEO Pocket Air Mini Speaker";
+
+		mediatek,speaker-codec {
+			sound-dai = <&speaker_amp>;
+		};
+	};
+
+	/*
+	 * Stock Air Mini: non-smart external speaker amp fed from the
+	 * MT6359 LINEOUT, enabled by these two lines (active high).
+	 */
+	ext_spk_control: ext-spk-control {
+		compatible = "mediatek,ext_spk_control";
+		spk,spk_en-gpios = <&pio 24 GPIO_ACTIVE_HIGH>;
+		spk,spk2_en-gpios = <&pio 21 GPIO_ACTIVE_HIGH>;
+	};
+};
+
+&pio {
+	aud_mtkaif_pins: aud-mtkaif-pins {
+		pins-mtkaif {
+			pinmux = <PINMUX_GPIO189__FUNC_AUD_CLK_MOSI>,
+				 <PINMUX_GPIO190__FUNC_AUD_SYNC_MOSI>,
+				 <PINMUX_GPIO191__FUNC_AUD_DAT_MOSI0>,
+				 <PINMUX_GPIO192__FUNC_AUD_DAT_MOSI1>,
+				 <PINMUX_GPIO193__FUNC_AUD_DAT_MISO0>,
+				 <PINMUX_GPIO194__FUNC_AUD_DAT_MISO1>;
+			input-schmitt-enable;
+			bias-disable;
+		};
+	};
+};
+
+&mt6359_vaud18_ldo_reg {
+	regulator-always-on;
+};
+
+&mt6359codec {
+	#sound-dai-cells = <1>;
+	status = "okay";
+	/* 原厂 MT6359 默认麦克风类型：DCC */
+	/* Stock MT6359 default mic type: DCC */
+	mediatek,mic-type-0 = <3>;
+	mediatek,mic-type-1 = <3>;
+	mediatek,mic-type-2 = <3>;
+};
+
+&afe {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2s3_pins>, <&aud_mtkaif_pins>;
+	power-domains = <&spm MT6785_POWER_DOMAIN_AUDIO>;
+};
+
+/* ---- Battery / thermal / fan cooling (same PMIC + LVTS as Konkr) ---- */
+
+&fan_controller {
+	io-channels = <&pmic_adc MT6359_AUXADC_VPROC_TEMP>,
+		      <&pmic_adc MT6359_AUXADC_VGPU_TEMP>;
+	io-channel-names = "vproc-temp", "vgpu-temp";
+	#cooling-cells = <2>;
+};
+
+/ {
+	battery: battery {
+		compatible = "mediatek,mt6359-battery";
+		mediatek,pmic = <&pmic>;
+		io-channels = <&pmic_adc MT6359_AUXADC_VBAT>,
+			      <&pmic_adc MT6359_AUXADC_BAT_TEMP>;
+		io-channel-names = "batt-v", "batt-temp";
+	};
+
+	thermal-zones {
+		cpu_thermal: cpu-thermal {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts MT6785_BIG_CPU0>;
+
+			trips {
+				cpu_alert: cpu-alert {
+					temperature = <80000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+				cpu_crit: cpu-crit {
+					temperature = <117000>;
+					hysteresis = <0>;
+					type = "critical";
+				};
+			};
+
+			cooling-maps {
+				cpu_map {
+					trip = <&cpu_alert>;
+					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+				};
+			};
+		};
+
+		gpu_thermal: gpu-thermal {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts MT6785_GPU0>;
+
+			trips {
+				gpu_alert: gpu-alert {
+					temperature = <85000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+				gpu_crit: gpu-crit {
+					temperature = <117000>;
+					hysteresis = <0>;
+					type = "critical";
+				};
+			};
+
+			cooling-maps {
+				gpu_map {
+					trip = <&gpu_alert>;
+					cooling-device = <&gpu THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+				};
+			};
+		};
+	};
+};
+
+/* AP AUXADC: candidate source for the analog stick Hall sensors. */
+&{/soc} {
+	auxadc: auxadc@11001000 {
+		compatible = "mediatek,mt6765-auxadc";
+		reg = <0 0x11001000 0 0x1000>;
+		interrupts = <GIC_SPI 64 IRQ_TYPE_EDGE_FALLING>;
+		clocks = <&infracfg CLK_INFRA_AUXADC>;
+		clock-names = "main";
+		#io-channel-cells = <1>;
+		status = "okay";
+	};
+};
+
+/* WiFi/BT control path: BTIF must exist before wmt_drv/wlan probe. */
+&{/soc} {
+	btif: btif@1100c000 {
+		compatible = "mediatek,btif";
+		reg = <0 0x1100c000 0 0x1000>,
+		      <0 0x11000b80 0 0x80>,
+		      <0 0x11000c00 0 0x80>;
+		interrupts = <GIC_SPI 138 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_SPI 155 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_SPI 154 IRQ_TYPE_LEVEL_LOW>;
+		clocks = <&infracfg CLK_INFRA_BTIF>,
+			 <&infracfg CLK_INFRA_AP_DMA>;
+		clock-names = "btifc", "apdmac";
+		status = "okay";
+	};
+};
+
+/* ---- 音量减：独立 input 设备 ---------------------------------------------
+ * ---- Volume down: standalone input device ------------------------------------
+ * 不能放在 APAMINI Controller 里：switchp 会 EVIOCGRAB 那个手柄设备，
+ * Must not be placed in the APAMINI Controller: switchp EVIOCGRABs that gamepad device,
+ * 音量键会被一起吞掉，sway 的 XF86AudioLowerVolume 收不到。
+ * so volume keys get swallowed too and sway never receives XF86AudioLowerVolume.
+ */
+/ {
+vol-keys {
+	compatible = "gpio-keys-polled";
+	label = "APAMINI Volume Keys";
+	pinctrl-names = "default";
+	pinctrl-0 = <&vol_keys_pins>;
+	poll-interval = <20>;
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	button-vol-down {
+		label = "KEY_VOLUMEDOWN";
+		linux,code = <KEY_VOLUMEDOWN>;
+		gpios = <&pio 59 GPIO_ACTIVE_LOW>;
+		debounce-interval = <20>;
+	};
+};
+};
+
+/* ---- Air Mini input: merged GPIO buttons + ADC sticks/triggers ---- */
+
+&i2c6 {
+	clock-frequency = <100000>;
+
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c6_pins>;
+
+	status = "okay";
+
+	gamepad: gamepad@48 {
+		compatible = "mediatek,mtk-gamepad";
+		reg = <0x48>;
+		vcc3v3-supply = <&mt6360_vfp_ldo_reg>;
+		enable-gpios = <&pio 15 GPIO_ACTIVE_HIGH>;
+		rdyeint-gpios = <&pio 6 GPIO_ACTIVE_HIGH>;
+		/* 摇杆和扳机由同一个驱动读取（与 Android 一致） */
+		/* Sticks and triggers are read by the same driver (consistent with Android) */
+		io-channels = <&auxadc 1>, <&auxadc 2>,
+			      <&auxadc 3>, <&auxadc 4>;
+		io-channel-names = "lx", "ly", "rx", "ry";
+		poll-interval = <8>;
+		status = "okay";
+
+		/* 按键、摇杆、扳机由同一个 input_dev 上报（APAMINI Controller）。 */
+		/* Buttons, sticks, and triggers are reported by the same input_dev (APAMINI Controller). */
+		input-name = "APAMINI Controller";
+		pinctrl-names = "default";
+		pinctrl-0 = <&gpio85_key_pins>;
+
+		button-lc {
+			label = "key_lc";
+			linux,code = <BTN_TRIGGER_HAPPY1>;
+			gpios = <&pio 58 GPIO_ACTIVE_LOW>;
+			debounce-interval = <20>;
+		};
+
+		button-rc {
+			label = "key_rc";
+			linux,code = <BTN_TRIGGER_HAPPY2>;
+			gpios = <&pio 57 GPIO_ACTIVE_LOW>;
+			debounce-interval = <20>;
+		};
+
+		button-thumbl {
+			label = "JOYSTICK_L_SW";
+			linux,code = <BTN_THUMBL>;
+			gpios = <&pio 94 GPIO_ACTIVE_LOW>;
+			debounce-interval = <20>;
+		};
+
+		button-thumbr {
+			label = "JOYSTICK_R_SW";
+			linux,code = <BTN_THUMBR>;
+			gpios = <&pio 93 GPIO_ACTIVE_LOW>;
+			debounce-interval = <20>;
+		};
+
+		button-lb {
+			label = "KEY_LB";
+			linux,code = <BTN_TL>;
+			gpios = <&pio 92 GPIO_ACTIVE_LOW>;
+			debounce-interval = <20>;
+		};
+
+		button-select {
+			label = "KEY_SELECT";
+			linux,code = <BTN_START>;
+			gpios = <&pio 91 GPIO_ACTIVE_LOW>;
+			debounce-interval = <20>;
+		};
+
+		button-start {
+			label = "KEY_START";
+			linux,code = <BTN_SELECT>;
+			gpios = <&pio 90 GPIO_ACTIVE_LOW>;
+			debounce-interval = <20>;
+		};
+
+		/* 与 KPA 相同：EV_ABS 松开不会归零，改用 BTN_DPAD_*。 */
+		/* Same as KPA: EV_ABS does not return to zero on release, so use BTN_DPAD_*. */
+		button-up {
+			label = "up";
+			linux,code = <BTN_DPAD_UP>;
+			gpios = <&pio 89 GPIO_ACTIVE_LOW>;
+			debounce-interval = <20>;
+		};
+
+		button-down {
+			label = "down";
+			linux,code = <BTN_DPAD_DOWN>;
+			gpios = <&pio 79 GPIO_ACTIVE_LOW>;
+			debounce-interval = <20>;
+		};
+
+		button-left {
+			label = "left";
+			linux,code = <BTN_DPAD_LEFT>;
+			gpios = <&pio 78 GPIO_ACTIVE_LOW>;
+			debounce-interval = <20>;
+		};
+
+		button-right {
+			label = "right";
+			linux,code = <BTN_DPAD_RIGHT>;
+			gpios = <&pio 80 GPIO_ACTIVE_LOW>;
+			debounce-interval = <20>;
+		};
+
+		button-rb {
+			label = "KEY_RB";
+			linux,code = <BTN_TR>;
+			gpios = <&pio 81 GPIO_ACTIVE_LOW>;
+			debounce-interval = <20>;
+		};
+
+		/*
+		 * Air Mini 是任天堂丝印布局：右=A、下=B、上=X、左=Y。
+		 * Air Mini has Nintendo silkscreen layout: right=A, down=B, up=X, left=Y.
+		 * 原厂 DTS 按 Xbox 位置编号（GPIO82=下、83=右、84=左、85=上），
+		 * Stock DTS numbers by Xbox position (GPIO82=down, 83=right, 84=left, 85=up),
+		 * 这里按机身丝印重排 GPIO，让 evdev 直接上报按丝印语义的
+		 * here GPIOs are remapped by chassis silkscreen so evdev directly reports silkscreen semantics via
+		 * BTN_A(South)/BTN_B(East)/BTN_X(North)/BTN_Y(West)。
+		 * BTN_A(South)/BTN_B(East)/BTN_X(North)/BTN_Y(West).
+		 */
+		button-a {
+			label = "KEY_A";
+			linux,code = <BTN_A>;
+			gpios = <&pio 83 GPIO_ACTIVE_LOW>;
+			debounce-interval = <20>;
+		};
+
+		button-b {
+			label = "KEY_B";
+			linux,code = <BTN_B>;
+			gpios = <&pio 82 GPIO_ACTIVE_LOW>;
+			debounce-interval = <20>;
+		};
+
+		button-x {
+			label = "KEY_X";
+			linux,code = <BTN_X>;
+			gpios = <&pio 85 GPIO_ACTIVE_LOW>;
+			/* GPIO85（物理 X/上）有短噪声，40 ms 去抖 */
+			/* GPIO85 (physical X/up) has short noise, 40 ms debounce */
+			debounce-interval = <40>;
+		};
+
+		button-y {
+			label = "KEY_Y";
+			linux,code = <BTN_Y>;
+			gpios = <&pio 84 GPIO_ACTIVE_LOW>;
+			debounce-interval = <20>;
+		};
+
+
+		button-aya {
+			label = "KEY_AYA";
+			/* Air Mini 的 AYA 键就是 mode/Guide 键 */
+			/* Air Mini's AYA key is the mode/Guide key */
+			linux,code = <BTN_MODE>;
+			gpios = <&pio 86 GPIO_ACTIVE_LOW>;
+			debounce-interval = <20>;
+		};
+
+		button-equal {
+			label = "KEY_=";
+			linux,code = <BTN_TRIGGER_HAPPY3>;
+			gpios = <&pio 87 GPIO_ACTIVE_LOW>;
+			debounce-interval = <20>;
+		};
+	};
+};
+
+
+/*
+ * Air Mini eMMC root cause: on this board VUFS (MT6359 LDO, 1.8V) is the
+ * MSDC0 PHY analog rail. Nothing in the mainline tree claims it, so the
+ * regulator core's 30s late cleanup (regulator_init_complete) disables
+ * it. The PHY then dies ~5s later with data CRC errors and the eMMC ends
+ * up stuck busy until a cold power cycle. Keep VUFS always on.
+ */
+&mt6359_vufs_ldo_reg { regulator-always-on; };
+
+/*
+ * MM IOMMU: required for the display controllers (OVL/RDMA) to scan out
+ * ordinary dma-bufs. Verified on Air Mini with DRM + gamescope + Steam:
+ * the IOMMU probes, all six LARBs bind, and display scanout works without
+ * the contiguous bounce copy. Keep this enabled; disabling it forces the
+ * mtk-drm PRIME import fallback (per-frame memcpy).
+ */
+&iommu {
+	status = "okay";
+};
