@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2026 ArmDeck
 
 /dts-v1/;
 
@@ -113,4 +114,10 @@
 
 &spk_amp_r {
 	firmware-name = "qcom/sm8550/retroidpocket/nova/aw883xx_acf.bin";
+};
+
+/* Retroid Pocket Nova 是任天堂丝印：上=X、右=A、下=B、左=Y；rsinput 按丝印上报。
+ * Retroid Pocket Nova uses Nintendo silkscreen: up=X, right=A, down=B, left=Y; rsinput reports by silkscreen. */
+&gamepad {
+	gamepad-layout = "nintendo";
 };

@@ -62,6 +62,12 @@
 #define VIG_SM8750_MASK_SDMA \
 	(VIG_SDM845_MASK_SDMA | BIT(DPU_SSPP_INLINE_ROTATION))
 
+#define VIG_SM8550_MASK_SDMA \
+	(VIG_SDM845_MASK_SDMA | BIT(DPU_SSPP_INLINE_ROTATION))
+
+#define VIG_SM8650_MASK_SDMA \
+	(VIG_SDM845_MASK_SDMA | BIT(DPU_SSPP_INLINE_ROTATION))
+
 #define DMA_SDM845_MASK_NO_SDMA \
 	(BIT(DPU_SSPP_QOS) | \
 	BIT(DPU_SSPP_TS_PREFILL) | BIT(DPU_SSPP_TS_PREFILL_REC1) |\
@@ -345,6 +351,18 @@ static const struct dpu_rotation_cfg dpu_rot_sm8750_cfg_v201 = {
 	.rot_format_list = rotation_v201_formats,
 };
 
+static const struct dpu_rotation_cfg dpu_rot_sm8550_cfg_v201 = {
+	.rot_maxheight = 1088,
+	.rot_num_formats = ARRAY_SIZE(rotation_v201_formats),
+	.rot_format_list = rotation_v201_formats,
+};
+
+static const struct dpu_rotation_cfg dpu_rot_sm8650_cfg_v201 = {
+	.rot_maxheight = 1088,
+	.rot_num_formats = ARRAY_SIZE(rotation_v201_formats),
+	.rot_format_list = rotation_v201_formats,
+};
+
 static const struct dpu_sspp_sub_blks dpu_vig_sblk_qseed2 =
 				_VIG_SBLK_QSEED2();
 
@@ -376,8 +394,16 @@ static const struct dpu_sspp_sub_blks dpu_vig_sblk_qseed3_3_1 =
 static const struct dpu_sspp_sub_blks dpu_vig_sblk_qseed3_3_2 =
 				_VIG_SBLK(SSPP_SCALER_VER(3, 2));
 
+static const struct dpu_sspp_sub_blks dpu_vig_sblk_qseed3_3_2_rot_v2 =
+			_VIG_SBLK_ROT(SSPP_SCALER_VER(3, 2),
+				      &dpu_rot_sm8550_cfg_v201);
+
 static const struct dpu_sspp_sub_blks dpu_vig_sblk_qseed3_3_3 =
 				_VIG_SBLK(SSPP_SCALER_VER(3, 3));
+
+static const struct dpu_sspp_sub_blks dpu_vig_sblk_qseed3_3_3_rot_v2 =
+			_VIG_SBLK_ROT(SSPP_SCALER_VER(3, 3),
+				      &dpu_rot_sm8650_cfg_v201);
 
 static const struct dpu_sspp_sub_blks dpu_vig_sblk_qseed3_3_4 =
 				_VIG_SBLK(SSPP_SCALER_VER(3, 4));

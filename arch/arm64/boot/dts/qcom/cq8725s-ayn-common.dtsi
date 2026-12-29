@@ -1250,7 +1250,11 @@
 &swr1 {
 	status = "okay";
 
-	/* Master port 9 carries the WCD939x HIFI_PCM headphone stream
+	/* Master port 9 承载 WCD939x HIFI_PCM 耳机流（384 kHz PCM），
+	 * 因此控制器需要为它打开对应端口的 PCM 格式使能。
+	 * 除非启用 HPH PCM 模式的 kcontrol，否则该设置不生效。
+	 *
+	 * Master port 9 carries the WCD939x HIFI_PCM headphone stream
 	 * (384 kHz PCM), so the controller needs its per-port PCM format
 	 * enable set for it. Inert unless the HPH PCM mode kcontrols are
 	 * enabled. */
@@ -1276,6 +1280,7 @@
 };
 
 &tlmm {
+	/* 为安全世界保留 */
 	/* reserved for secure world */
 	gpio-reserved-ranges = <36 4>, <74 1>;
 
@@ -1468,7 +1473,11 @@
 	status = "okay";
 };
 
-/* RTC regs are TZ-locked; persist the wall-clock offset in an SDAM
+/* RTC 寄存器被 TZ 锁定；将墙钟偏移保存到 SDAM nvmem 单元中
+ * （Android 在用户空间保存，不与我们共享）。
+ * 0x72 正好位于 ADSP 拥有的 alarm-log（0x76-0x7b）之前。
+ *
+ * RTC regs are TZ-locked; persist the wall-clock offset in an SDAM
  * nvmem cell (Android keeps it in userspace, not shared with us).
  * 0x72 sits just below the ADSP-owned alarm-log at 0x76-0x7b.
  */

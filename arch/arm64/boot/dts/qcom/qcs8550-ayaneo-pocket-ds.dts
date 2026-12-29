@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2026 ArmDeck
 /*
  * Copyright (c) 2025, Teguh Sobirin.
  * Copyright (c) 2025, ROCKNIX (https://github.com/ROCKNIX)
@@ -1097,6 +1098,7 @@
 };
 
 &pcie1_port0 {
+	/* Renesas μPD720201 PCIe USB3.0 主控制器 */
 	/* Renesas μPD720201 PCIe USB3.0 HOST CONTROLLER */
 	usb-controller@0 {
 		compatible = "pci1912,0014";
@@ -1222,8 +1224,10 @@
 };
 
 &remoteproc_adsp {
-	firmware-name = "qcom/sm8550/ayaneo/adsp.mbn",
-			"qcom/sm8550/ayaneo/adsp_dtb.mbn";
+	/* 与 Pocket ACE 一致：使用 split firmware（adsp.mdt + b*） */
+	/* Matches Pocket ACE: use split firmware (adsp.mdt + b*) */
+	firmware-name = "qcom/sm8550/ayaneo/adsp.mdt",
+			"qcom/sm8550/ayaneo/adsp_dtb.mdt";
 
 	status = "okay";
 };
@@ -1667,6 +1671,7 @@
 	status = "okay";
 };
 
+/* AYANEO 手柄串口接口 */
 /* AYANEO Controller serial interface */
 &uart11 {
 	status = "okay";

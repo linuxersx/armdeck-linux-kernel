@@ -14,7 +14,6 @@
 	qcom,board-id = <0x1000b 0x01>;
 	qcom,msm-id = <0x258 0x20000>, <0x259 0x20000>;
 	compatible = "ayaneo,pocketace", "qcom,qcs8550", "qcom,sm8550";
-	rocknix-u-boot-dt-id = "u-boot-pocket-ace";
 };
 
 &tlmm {
@@ -55,9 +54,10 @@
 };
 
 &i2c0 {
-   clock-frequency = <400000>;
+	clock-frequency = <400000>;
 	status = "okay";
 
+	/* 屏幕供电 */
 	/* Screen power */
 	regulator@3e {
 		compatible = "sgmicro,sgm3804";
@@ -87,13 +87,14 @@
 		};
 	};
 
+	/* 背光 */
 	/* Backlight */
 	backlight: sy7758@2e {
 		compatible = "silergy,sy7758";
 		reg = <0x2e>;
 		/* ArmDeck: sy7758 驱动必须拿到 enable-gpios，否则 probe 直接失败；
-		 * ArmDeck: the sy7758 driver must get enable-gpios, otherwise probe fails outright;
 		 * 没有 backlight 时 panel-ar06 会一直 deferred（黑屏、无 DRM card）。
+		 * ArmDeck: the sy7758 driver must get enable-gpios, otherwise probe fails outright;
 		 * without backlight panel-ar06 stays deferred forever (black screen, no DRM card).
 		 */
 		enable-gpios = <&tlmm 41 GPIO_ACTIVE_HIGH>;
@@ -155,24 +156,24 @@
 
 &mdss_dsi0_phy {
 	/* ArmDeck: 原厂 AR06 面板的 DSI PHY timing（t-clk-pre / t-clk-post）。
-	 * ArmDeck: stock AR06 panel DSI PHY timing (t-clk-pre / t-clk-post).
 	 * 只对本机型生效，其它设备不受影响。
-	 * applies only to this model; other devices are unaffected.
+	 * ArmDeck: stock AR06 panel DSI PHY timing (t-clk-pre / t-clk-post).
+	 * Applies only to this model; other devices are unaffected.
 	 */
 	qcom,phy-timing-override = <25 12>;
 };
 
 &mdss_dp0 {
 	/* ArmDeck: 没有 DP 输出。DP controller 会等 aux_bridge/tcpm，
-	 * ArmDeck: no DP output. The DP controller waits for aux_bridge/tcpm,
 	 * 等不到就一直 deferred，MSM DRM master 凑不齐组件 → 不出 card0。
+	 * ArmDeck: no DP output. The DP controller waits for aux_bridge/tcpm,
 	 * and if unavailable stays deferred forever; MSM DRM master cannot gather all components -> no card0.
 	 */
 	status = "disabled";
 };
 
-/* 原厂/ROCKNIX 都是 2 lane；linux 默认 1 lane 时 WCN7850 枚举不到。 */
-/* Stock/ROCKNIX both use 2 lanes; with Linux default 1 lane WCN7850 does not enumerate. */
+/* 原厂固件与现有移植都使用 2 lane；Linux 默认 1 lane 时 WCN7850 枚举不到。 */
+/* Stock firmware and existing ports both use 2 lanes; with Linux default 1 lane WCN7850 does not enumerate. */
 &pcie0 {
 	num-lanes = <2>;
 };

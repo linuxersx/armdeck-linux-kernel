@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright (c) 2026 ArmDeck
 /*
- * KONKR Pocket FIT Elite (Snapdragon 8 Elite / SM8750) — ROCKNIX board DTS
+ * Copyright (c) 2026 Patrick Hennig <patrick.hennig@fastmail.com>
+ *
+ * KONKR Pocket FIT Elite（Snapdragon 8 Elite / SM8750）机型 DTS
+ *
+ * 部分节点派生自内核树内的 AYN Odin 3（cq8725s-ayn-common.dtsi），
+ * 两者共用 SM8750 平台。尚未在此板硬件验证的节点以 TODO 标注。
+ *
+ * KONKR Pocket FIT Elite (Snapdragon 8 Elite / SM8750) board DTS
  *
  * Several nodes are derived from the in-tree AYN Odin 3
  * (cq8725s-ayn-common.dtsi), which shares the SM8750 platform. Nodes that are
  * not yet hardware-verified on this board are flagged inline with TODO.
- *
- * Copyright (c) 2026 Patrick Hennig <patrick.hennig@fastmail.com>
  */
 
 /dts-v1/;
@@ -27,12 +32,20 @@
 #include "sm8750-pmics.dtsi"
 
 / {
-	model = "KONKR Pocket FIT Elite";			/* must match the quirks dir name exactly */
-	compatible = "konkr,pocket-fit-elite", "qcom,sm8750";	/* real SM8750 "sun" (not CQ8725S) */
+	model = "KONKR Pocket FIT Elite";			/* 必须与 quirks 目录名完全一致 / must match the quirks dir name exactly */
+	compatible = "konkr,pocket-fit-elite", "qcom,sm8750";	/* 真正的 SM8750 "sun"（非 CQ8725S） / real SM8750 "sun" (not CQ8725S) */
 	chassis-type = "handheld";
 
 	/*
-	 * required for ABL dtb selection ROCKNIX appends ALL SM8750
+	 * ABL 选择 dtb 时要求：ArmDeck 会把所有 SM8750 机型 dtb 打包进
+	 * 同一个 boot image，由 ABL 按 qcom,msm-id + board-id 选择。
+	 * 以下值逐字镜像自原厂 fdt，确保与硬件完全匹配。
+	 * SoC ID 0x26a(618)/0x27f(639) 对应 SM8750 "sun"，与 Odin 3 的
+	 * CQ8725S (706) 不同，因此两块板不会冲突。缺少此值可能导致
+	 * KONKR 设备启动 Odin 3 的 dtb。（Odin 3 的 dtb 同样必须带有
+	 * msm-id 706。）
+	 *
+	 * required for ABL dtb selection: ArmDeck appends ALL SM8750
 	 * board dtbs into one boot image; the ABL picks by qcom,msm-id + board-id.
 	 * Mirrored verbatim from the stock fdt so it matches this hardware exactly.
 	 * SoC IDs 0x26a(618)/0x27f(639) = SM8750 "sun" — distinct from the Odin 3's
@@ -46,7 +59,7 @@
 	qcom,board-id = <0x2000b 0x0>;
 
 	aliases {
-		serial0 = &uart7;			/* TODO: confirm debug UART pad (ROCKNIX DEBUG_TTY=/dev/ttyMSM0) */
+		serial0 = &uart7;			/* TODO: 确认调试 UART 引脚（ttyMSM0） / confirm debug UART pad (ttyMSM0) */
 	};
 
 	chosen {
@@ -1073,7 +1086,14 @@
 };
 
 /* ===================================================================== *
- *  SD card (sdhc_2 / mmc@8804000) — REQUIRED to boot: ROCKNIX boots from
+ *  SD 卡（sdhc_2 / mmc@8804000）—— 启动必需：ArmDeck 从 microSD 启动
+ *  （bootloader 的 update.sh 依据 /dev/mmcblk* 判断），因此内核必须
+ *  启用该控制器才能找到并挂载 SYSTEM rootfs。
+ *  以下值取自 konkr 原厂 fdt（sdhci@8804000：cd-gpio TLMM55 低有效，
+ *  vdd=L9 ~2.95V，vdd-io=L8 1.8-2.96V，bus-width 4，no-sdio/no-mmc）
+ *  ——并与 Odin 3 (0046) 逐路一致。
+ *
+ *  SD card (sdhc_2 / mmc@8804000) — REQUIRED to boot: ArmDeck boots from
  *  the microSD (the bootloader's update.sh keys on /dev/mmcblk*), so the
  *  kernel needs this controller up to find+mount its SYSTEM rootfs.
  *  Values transcribed from the konkr's stock fdt (sdhci@8804000: cd-gpio

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2026 ArmDeck
 /*
  * Copyright (c) 2023, Linaro Limited
  * Copyright (c) 2025, Kancy Joe <kancy2333@outlook.com>
@@ -1101,6 +1102,7 @@
 &i2c9 {
 	status = "okay";
 
+	/* 屏幕供电 */
 	/* Screen power */
 	regulator@3e {
 		compatible = "sgmicro,sgm3804";
@@ -1130,6 +1132,7 @@
 		};
 	};
 
+	/* 背光 */
 	/* Backlight */
 	backlight: backlight@2e {
 		compatible = "silergy,sy7758";
@@ -1294,6 +1297,7 @@
 &pcie1_port0 {
 	reset-gpios = <&tlmm 97 GPIO_ACTIVE_LOW>;
 	wake-gpios = <&tlmm 99 GPIO_ACTIVE_LOW>;
+	/* Renesas μPD720201 PCIe USB3.0 主控制器 */
 	/* Renesas μPD720201 PCIe USB3.0 HOST CONTROLLER */
 	usb-controller@0 {
 		compatible = "pci1912,0014";
@@ -1396,6 +1400,7 @@
 };
 
 &qup_i2c3_data_clk {
+	/* 使用内部 I2C 上拉 */
 	/* Use internal I2C pull-up */
 	bias-pull-up = <2200>;
 };
@@ -1463,12 +1468,20 @@
 &swr1 {
 	status = "okay";
 
+	/* WCD9395 RX 端口映射 */
 	/* WCD9395 RX */
 	wcd_rx: codec@0,4 {
 		compatible = "sdw20217010e00";
 		reg = <0 4>;
 
 		/*
+		 * WCD9395 RX 端口 1 (HPH_L/R)      <=> SWR1 端口 1 (HPH_L/R)
+		 * WCD9395 RX 端口 2 (CLSH)         <=> SWR1 端口 2 (CLSH)
+		 * WCD9395 RX 端口 3 (COMP_L/R)     <=> SWR1 端口 3 (COMP_L/R)
+		 * WCD9395 RX 端口 4 (LO)           <=> SWR1 端口 4 (LO)
+		 * WCD9395 RX 端口 5 (DSD_L/R)      <=> SWR1 端口 5 (DSD_L/R)
+		 * WCD9395 RX 端口 6 (HIFI_PCM_L/R) <=> SWR1 端口 9 (HIFI_PCM_L/R)
+		 *
 		 * WCD9395 RX Port 1 (HPH_L/R)      <=> SWR1 Port 1 (HPH_L/R)
 		 * WCD9395 RX Port 2 (CLSH)         <=> SWR1 Port 2 (CLSH)
 		 * WCD9395 RX Port 3 (COMP_L/R)     <=> SWR1 Port 3 (COMP_L/R)
@@ -1483,12 +1496,18 @@
 &swr2 {
 	status = "okay";
 
+	/* WCD9395 TX 端口映射 */
 	/* WCD9395 TX */
 	wcd_tx: codec@0,3 {
 		compatible = "sdw20217010e00";
 		reg = <0 3>;
 
 		/*
+		 * WCD9395 TX 端口 1 (ADC1,2,3,4)         <=> SWR2 端口 2 (TX SWR_INPUT 0,1,2,3)
+		 * WCD9395 TX 端口 2 (ADC3,4 与 DMIC0,1)  <=> SWR2 端口 2 (TX SWR_INPUT 0,1,2,3)
+		 * WCD9395 TX 端口 3 (DMIC0-3 与 MBHC)    <=> SWR2 端口 3 (TX SWR_INPUT 4,5,6,7)
+		 * WCD9395 TX 端口 4 (DMIC4-7)            <=> SWR2 端口 4 (TX SWR_INPUT 8,9,10,11)
+		 *
 		 * WCD9395 TX Port 1 (ADC1,2,3,4)         <=> SWR2 Port 2 (TX SWR_INPUT 0,1,2,3)
 		 * WCD9395 TX Port 2 (ADC3,4 & DMIC0,1)   <=> SWR2 Port 2 (TX SWR_INPUT 0,1,2,3)
 		 * WCD9395 TX Port 3 (DMIC0,1,2,3 & MBHC) <=> SWR2 Port 3 (TX SWR_INPUT 4,5,6,7)
@@ -1504,6 +1523,7 @@
 	pinctrl-0 = <&wsa2_swr_active>, <&spkr_23_sd_n_active>;
 	pinctrl-names = "default";
 
+	/* WSA8845 左声道扬声器 */
 	/* WSA8845, Speaker Left */
 	left_spkr: speaker@0,0 {
 		compatible = "sdw20217020400";
@@ -1515,6 +1535,13 @@
 		vdd-io-supply = <&vreg_l3c_1p2>;
 
 		/*
+		 * WSA8845 端口 1 (DAC)     <=> SWR3 端口 1 (SPKR_L)
+		 * WSA8845 端口 2 (COMP)    <=> SWR3 端口 2 (SPKR_L_COMP)
+		 * WSA8845 端口 3 (BOOST)   <=> SWR3 端口 3 (SPKR_L_BOOST)
+		 * WSA8845 端口 4 (PBR)     <=> SWR3 端口 7 (PBR)
+		 * WSA8845 端口 5 (VISENSE) <=> SWR3 端口 10 (SPKR_L_VI)
+		 * WSA8845 端口 6 (CPS)     <=> SWR3 端口 13 (CPS)
+		 *
 		 * WSA8845 Port 1 (DAC)     <=> SWR3 Port 1 (SPKR_L)
 		 * WSA8845 Port 2 (COMP)    <=> SWR3 Port 2 (SPKR_L_COMP)
 		 * WSA8845 Port 3 (BOOST)   <=> SWR3 Port 3 (SPKR_L_BOOST)
@@ -1525,6 +1552,7 @@
 		qcom,port-mapping = <1 2 3 7 10 13>;
 	};
 
+	/* WSA8845 右声道扬声器 */
 	/* WSA8845, Speaker Right */
 	right_spkr: speaker@0,1 {
 		compatible = "sdw20217020400";
@@ -1536,6 +1564,13 @@
 		vdd-io-supply = <&vreg_l3c_1p2>;
 
 		/*
+		 * WSA8845 端口 1 (DAC)     <=> SWR3 端口 4 (SPKR_R)
+		 * WSA8845 端口 2 (COMP)    <=> SWR3 端口 5 (SPKR_R_COMP)
+		 * WSA8845 端口 3 (BOOST)   <=> SWR3 端口 6 (SPKR_R_BOOST)
+		 * WSA8845 端口 4 (PBR)     <=> SWR3 端口 7 (PBR)
+		 * WSA8845 端口 5 (VISENSE) <=> SWR3 端口 11 (SPKR_R_VI)
+		 * WSA8845 端口 6 (CPS)     <=> SWR3 端口 13 (CPS)
+		 *
 		 * WSA8845 Port 1 (DAC)     <=> SWR3 Port 4 (SPKR_R)
 		 * WSA8845 Port 2 (COMP)    <=> SWR3 Port 5 (SPKR_R_COMP)
 		 * WSA8845 Port 3 (BOOST)   <=> SWR3 Port 6 (SPKR_R_BOOST)
@@ -1548,6 +1583,7 @@
 };
 
 &tlmm {
+	/* 为 NFC 保留的 I/O */
 	/* Reserved I/Os for NFC */
 	gpio-reserved-ranges = <32 4>, <36 1>, <38 6>, <74 1>;
 
@@ -1738,6 +1774,8 @@
  * DPAUX -> WCD9395 -> USB_SBU -> USB-C
  * eUSB2 DP/DM -> PM85550HS -> eUSB2 DP/DM -> WCD9395 -> USB-C
  * USB SS -> NB7VPQ904MMUTWG -> USB-C
+ *
+ * 音频 / USB-C 信号路径（同上方连接关系）
  */
 
 &usb_1 {

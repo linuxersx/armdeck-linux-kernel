@@ -1568,8 +1568,8 @@ set_sndbuf:
 	case SO_PASSSEC:
 		if (IS_ENABLED(CONFIG_SECURITY_NETWORK) && sk_may_scm_recv(sk))
 			sk->sk_scm_security = valbool;
-		else
-			ret = -EOPNOTSUPP;
+		//else
+		//	ret = -EOPNOTSUPP;
 		break;
 
 	case SO_PASSPIDFD:
@@ -2034,7 +2034,7 @@ int sk_getsockopt(struct sock *sk, int level, int optname,
 
 	case SO_PASSSEC:
 		if (!IS_ENABLED(CONFIG_SECURITY_NETWORK) || !sk_may_scm_recv(sk))
-			return -EOPNOTSUPP;
+		//	return -EOPNOTSUPP;
 
 		v.val = sk->sk_scm_security;
 		break;

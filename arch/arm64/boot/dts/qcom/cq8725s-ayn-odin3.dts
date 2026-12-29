@@ -321,11 +321,20 @@
 };
 
 /*
+ * AYN Odin 3 在肩键下方有两个额外背键（M1、M2）。它们是普通的低有效
+ * SoC TLMM GPIO（M1 = GPIO_3，M2 = GPIO_7），不接在手柄 MCU UART 上，
+ * 也不是 ADC 按键（尽管 AYN 原厂 Android 命名为 "adckey"/keydetect.ko）。
+ * 将其暴露为 gpio-keys 设备，上报 BTN_Z（M1，左）/ BTN_C（M2，右）；
+ * ArmDeck 的 InputPlumber 映射（ayn_mcu.yaml）已将 BTN_Z 映射到
+ * LeftPaddle1、BTN_C 映射到 RightPaddle1。
+ * 逆向自 AYN 原厂 Android keydetect 驱动
+ * （gpio_request 515/519 = TLMM 起始 512 + 偏移 3/7）。
+ *
  * AYN Odin 3 has two extra back paddles (M1, M2) below the shoulder
  * triggers. They are plain active-low SoC TLMM GPIOs (M1 = GPIO_3,
  * M2 = GPIO_7), not on the gamepad MCU UART and not ADC (despite AYN's
  * Android "adckey"/keydetect.ko naming). Expose them as a gpio-keys
- * device emitting BTN_Z (M1, left) / BTN_C (M2, right); ROCKNIX's
+ * device emitting BTN_Z (M1, left) / BTN_C (M2, right); the ArmDeck
  * InputPlumber map (ayn_mcu.yaml) already routes BTN_Z -> LeftPaddle1 and
  * BTN_C -> RightPaddle1. RE'd from the AYN Android keydetect driver
  * (gpio_request 515/519 = TLMM base 512 + offsets 3/7).

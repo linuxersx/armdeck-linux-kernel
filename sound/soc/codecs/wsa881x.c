@@ -1121,7 +1121,9 @@ static int wsa881x_probe(struct sdw_slave *pdev,
 	 * state and keeps the line de-asserted as long as any amplifier needs
 	 * it, then power up this amplifier.
 	 */
-	wsa881x->sd_n = devm_gpiod_get_optional(dev, "powerdown", GPIOD_OUT_HIGH);
+	wsa881x->sd_n = devm_gpiod_get_optional(dev, "powerdown",
+						GPIOD_OUT_HIGH |
+						GPIOD_FLAGS_BIT_NONEXCLUSIVE);
 	if (IS_ERR(wsa881x->sd_n))
 		return dev_err_probe(dev, PTR_ERR(wsa881x->sd_n),
 				     "Shutdown Control GPIO not found\n");

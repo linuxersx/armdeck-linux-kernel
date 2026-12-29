@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2026 ArmDeck
 /*
  * Copyright (c) 2025, Teguh Sobirin.
  */
@@ -32,6 +33,7 @@
 		serial1 = &uart14;
 	};
 
+	/* ABL 应用 dtbo 时需要 tzlog 标签，但它可以放在任意节点上。 */
 	/* The tzlog label is required by ABL to apply a dtbo, but it can be on any node */
 	qcom_tzlog: chosen {
 		stdout-path = "serial0:115200n8";
@@ -802,6 +804,7 @@
 		};
 	};
 
+	/* 这里并未使用 arch_timer 标签，但 ABL 应用 dtbo 时需要它。 */
 	/* The arch_timer label is unused here, but is required by ABL to apply a dtbo */
 	arch_timer: timer { };
 };
@@ -1816,4 +1819,33 @@
 
 &xo_board {
 	clock-frequency = <76800000>;
+};
+
+/* ArmDeck: 这批 ayntec 公板（Odin2 Mini/Portal、Thor、RP6、Nova）共用 UART15
+ * MCU 手柄；与 ayn-common 同步，Top-Dpad 变体可覆盖 invert-x/y。
+ * The ayntec family shares the UART15 MCU gamepad; synced with ayn-common
+ * so top-dpad variants can override invert-x/y. */
+&uart15 {
+	status = "okay";
+
+	gamepad: gamepad {
+		compatible = "gamepad,rsinput";
+
+		gamepad-name = "AYN Odin2 Gamepad";
+		/* Xbox 丝印（Odin2 Mini / Odin2 Portal）：下=A、右=B、左=X、上=Y；
+		 * Xbox silkscreen (Odin2 Mini / Odin2 Portal): down=A, right=B, left=X, up=Y;
+		 * 由 rsinput 按丝印上报，Thor / RP6 / Nova 在自身 DTS 覆盖为 nintendo。
+		 * rsinput reports by silkscreen; Thor / RP6 / Nova override to nintendo in their DTS.
+		 */
+		gamepad-layout = "xbox";
+		gamepad-bus = <0x0003>;
+		gamepad-vid = <0x2020>;
+		gamepad-pid = <0x3001>;
+		gamepad-rev = <0x0001>;
+
+		vdd-supply = <&vreg_bob2>;
+		enable-gpios = <&tlmm 12 GPIO_ACTIVE_HIGH>;
+		pinctrl-0 = <&mcu_en_active>;
+		pinctrl-names = "default";
+	};
 };

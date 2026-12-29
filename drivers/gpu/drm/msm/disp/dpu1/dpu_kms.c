@@ -34,6 +34,7 @@
 #include "dpu_encoder.h"
 #include "dpu_formats.h"
 #include "dpu_hw_vbif.h"
+#include "dpu_hw_rotator.h"
 #include "dpu_kms.h"
 #include "dpu_plane.h"
 #include "dpu_vbif.h"
@@ -489,6 +490,15 @@ static void dpu_kms_complete_commit(struct msm_kms *kms, unsigned crtc_mask)
 		dpu_crtc_complete_commit(crtc);
 
 	DPU_ATRACE_END("kms_complete_commit");
+}
+
+static void dpu_kms_complete_flip(struct msm_kms *kms, unsigned crtc_mask)
+{
+	struct dpu_kms *dpu_kms = to_dpu_kms(kms);
+	struct drm_crtc *crtc;
+
+	for_each_crtc_mask(dpu_kms->dev, crtc, crtc_mask)
+		dpu_crtc_complete_flip(crtc);
 }
 
 static void dpu_kms_wait_for_commit_done(struct msm_kms *kms,
@@ -1080,6 +1090,7 @@ static const struct msm_kms_funcs kms_funcs = {
 	.flush_commit    = dpu_kms_flush_commit,
 	.wait_flush      = dpu_kms_wait_flush,
 	.complete_commit = dpu_kms_complete_commit,
+	.complete_flip   = dpu_kms_complete_flip,
 	.enable_vblank   = dpu_kms_enable_vblank,
 	.disable_vblank  = dpu_kms_disable_vblank,
 	.destroy         = dpu_kms_destroy,
@@ -1227,6 +1238,12 @@ static int dpu_kms_hw_init(struct msm_kms *kms)
 	}
 
 	dpu_kms->hw_vbif = hw;
+
+	dpu_kms->rotator = dpu_hw_rotator_init(dev, dpu_kms);
+	if (IS_ERR(dpu_kms->rotator)) {
+		DPU_ERROR("rotator init failed %ld\n", PTR_ERR(dpu_kms->rotator));
+		dpu_kms->rotator = NULL;
+	}
 
 	/* TODO: use the same max_freq as in dpu_kms_hw_init */
 	max_core_clk_rate = dpu_kms_get_clk_rate(dpu_kms, "core");
@@ -1458,6 +1475,7 @@ static int __maybe_unused dpu_runtime_suspend(struct device *dev)
 	if (armdeck_is_odin3())
 		dpu_vbif_axi_halt_request(dpu_kms);
 
+	dpu_hw_rotator_suspend(dpu_kms->rotator);
 	clk_bulk_disable_unprepare(dpu_kms->num_clocks, dpu_kms->clocks);
 
 	for (i = 0; i < dpu_kms->num_paths; i++)
@@ -1482,6 +1500,7 @@ static int __maybe_unused dpu_runtime_resume(struct device *dev)
 		DPU_ERROR("clock enable failed rc:%d\n", rc);
 		return rc;
 	}
+	dpu_hw_rotator_resume(dpu_kms->rotator);
 
 	/*
 	 * ArmDeck：上电后解除掉电前设置的 VBIF AXI halt，并恢复 VBIF_CLKON。
@@ -1587,10 +1606,12 @@ static struct platform_driver dpu_driver = {
 
 void __init msm_dpu_register(void)
 {
+	platform_driver_register(&dpu_hw_rotator_driver);
 	platform_driver_register(&dpu_driver);
 }
 
 void __exit msm_dpu_unregister(void)
 {
 	platform_driver_unregister(&dpu_driver);
+	platform_driver_unregister(&dpu_hw_rotator_driver);
 }

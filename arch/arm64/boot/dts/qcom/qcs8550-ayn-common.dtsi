@@ -26,7 +26,6 @@
 
 / {
 	chassis-type = "handset";
-	rocknix-u-boot-dt-id = "u-boot-odin2";
 
 	aliases {
 		serial0 = &uart7;
@@ -519,7 +518,7 @@
 		pinctrl-0 = <&wlan_en>, <&bt_default>, <&pmk8550_sleep_clk>;
 
 		wlan-enable-gpios = <&tlmm 80 GPIO_ACTIVE_HIGH>;
-        bt-enable-gpios = <&tlmm 81 GPIO_ACTIVE_HIGH>;
+		bt-enable-gpios = <&tlmm 81 GPIO_ACTIVE_HIGH>;
 
 		vdd-supply = <&vreg_s5g_0p8>;
 		vddio-supply = <&vreg_l15b_1p8>;

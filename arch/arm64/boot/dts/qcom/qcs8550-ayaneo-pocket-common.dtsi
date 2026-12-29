@@ -18,9 +18,9 @@
 /delete-node/ &aop_config_mem;
 /delete-node/ &camera_mem;
 /* ArmDeck: 我们的 sm8550.dtsi 里 ipa 节点仍引用这两个 region，
- * ArmDeck: in our sm8550.dtsi the ipa node still references these two regions,
  * 不能删（省 72KB 不值得让 dtc 报 phandle 错误）。
- * cannot delete them (saving 72KB is not worth dtc phandle errors).
+ * ArmDeck: in our sm8550.dtsi the ipa node still references these two regions,
+ * so they cannot be deleted (saving 72KB is not worth dtc phandle errors).
  */
 /delete-node/ &mpss_dsm_mem;
 /delete-node/ &mpss_mem;
@@ -274,8 +274,8 @@
 
 		dp0-dai-link {
 			/* ArmDeck: 本机 DP 关闭时，这条 link 会让整个声卡注册失败
-			 * ArmDeck: when this device's DP is off, this link makes the whole sound card fail to register
 			 * （codec dai not found），标 disabled 后 WSA/WCD 正常。
+			 * ArmDeck: when this device's DP is off, this link makes the whole sound card fail to register
 			 * (codec dai not found); marking it disabled makes WSA/WCD work normally.
 			 */
 			status = "disabled";
@@ -998,6 +998,7 @@
 	status = "okay";
 };
 
+/* AYANEO 手柄串口接口 */
 /* AYANEO Controller serial interface */
 &uart11 {
 	pinctrl-names = "default";
@@ -1243,7 +1244,8 @@
 };
 
 &gpu_opp_table {
-/* Additional speedbin for Adreno A32
+/* Adreno A32 额外 speedbin
+ * Additional speedbin for Adreno A32
 	719000000  RPMH_REGULATOR_LEVEL_SVS_L2
 	746000000 RPMH_REGULATOR_LEVEL_NOM
 	794000000 RPMH_REGULATOR_LEVEL_NOM_L1
@@ -1364,8 +1366,8 @@
 
 &pcie0 {
 	/* 7.3 pcie-qcom：port 没有 phys 时会回退 legacy 绑定，
-	 * 7.3 pcie-qcom: the port falls back to legacy binding when there is no phys,
 	 * legacy 只认 controller 上的 perst-gpios/wake-gpios。
+	 * 7.3 pcie-qcom: the port falls back to legacy binding when there is no phys,
 	 * legacy only recognizes perst-gpios/wake-gpios on the controller.
 	 */
 	wake-gpios = <&tlmm 96 GPIO_ACTIVE_HIGH>;
@@ -1412,6 +1414,7 @@
 };
 
 &pcie1_port0 {
+	/* Renesas μPD720201 PCIe USB3.0 主控制器 */
 	/* Renesas μPD720201 PCIe USB3.0 HOST CONTROLLER */
 	usb-controller@0 {
 		compatible = "pci1912,0014";
@@ -1435,22 +1438,22 @@
 };
 
 &ufs_mem_hc {
-    reset-gpios = <&tlmm 210 GPIO_ACTIVE_LOW>;
+	reset-gpios = <&tlmm 210 GPIO_ACTIVE_LOW>;
 
-    vcc-supply = <&vreg_l17b_2p5>;
-    vcc-max-microamp = <1300000>;
-    vccq-supply = <&vreg_l1g_1p2>;
-    vccq-max-microamp = <1200000>;
-    vdd-hba-supply = <&vreg_l3g_1p2>;
+	vcc-supply = <&vreg_l17b_2p5>;
+	vcc-max-microamp = <1300000>;
+	vccq-supply = <&vreg_l1g_1p2>;
+	vccq-max-microamp = <1200000>;
+	vdd-hba-supply = <&vreg_l3g_1p2>;
 
-    status = "okay";
+	status = "okay";
 };
 
 &ufs_mem_phy {
-    vdda-phy-supply = <&vreg_l1d_0p88>;
-    vdda-pll-supply = <&vreg_l3e_1p2>;
+	vdda-phy-supply = <&vreg_l1d_0p88>;
+	vdda-pll-supply = <&vreg_l3e_1p2>;
 
-    status = "okay";
+	status = "okay";
 };
 
 &usb_1 {
