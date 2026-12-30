@@ -36,6 +36,7 @@
 #include <linux/module.h>
 #include <linux/usb/input.h>
 #include <linux/usb/quirks.h>
+#include <linux/of.h>
 
 #define XPAD_PKT_LEN 64
 
@@ -50,6 +51,9 @@
 #define MAP_PADDLES			BIT(4)
 #define MAP_PROFILE_BUTTON		BIT(5)
 #define MAP_SHARE_OFFSET		BIT(6)
+/* AYANEO Pocket ACE MCU 左扳机原始行程只到约 120/255，按满量程归一化。
+ * AYANEO Pocket ACE MCU left trigger only reaches ~120/255; scale to full range. */
+#define MAP_AYANEO_LT_SCALE		BIT(7)
 
 #define DANCEPAD_MAP_CONFIG	(MAP_DPAD_TO_BUTTONS |			\
 				MAP_TRIGGERS_TO_BUTTONS | MAP_STICKS_TO_NULL)
@@ -953,7 +957,11 @@ static void xpad360_process_packet(struct usb_xpad *xpad, struct input_dev *dev,
 		input_report_key(dev, BTN_TL2, data[4]);
 		input_report_key(dev, BTN_TR2, data[5]);
 	} else {
-		input_report_abs(dev, ABS_Z, data[4]);
+		u8 lt = data[4];
+
+		if (xpad->mapping & MAP_AYANEO_LT_SCALE)
+			lt = min_t(u32, (u32)lt * 255 / 120, 255);
+		input_report_abs(dev, ABS_Z, lt);
 		input_report_abs(dev, ABS_RZ, data[5]);
 	}
 
@@ -2103,6 +2111,21 @@ static int xpad_probe(struct usb_interface *intf, const struct usb_device_id *id
 	xpad->name = xpad_device[i].name;
 	if (xpad_device[i].flags & FLAG_DELAY_INIT)
 		xpad->delay_init = true;
+
+	/*
+	 * AYANEO Pocket ACE 的 MCU 模拟 Xbox 360 手柄（045e:028e），左扳机
+	 * 原始值满按只到约 120/255；按满量程放大，保证游戏和 InputPlumber
+	 * 的 0.5 触发阈值与其他手柄一致。
+	 * The AYANEO Pocket ACE MCU emulates an Xbox 360 pad (045e:028e) and
+	 * its left trigger tops out around 120/255; scale it to full range so
+	 * games and InputPlumber's 0.5 trigger threshold match other pads.
+	 */
+	if (xpad->xtype == XTYPE_XBOX360 &&
+	    le16_to_cpu(udev->descriptor.idVendor) == 0x045e &&
+	    le16_to_cpu(udev->descriptor.idProduct) == 0x028e &&
+	    of_machine_is_compatible("ayaneo,pocketace") &&
+	    udev->manufacturer && !strcmp(udev->manufacturer, "AYANEO"))
+		xpad->mapping |= MAP_AYANEO_LT_SCALE;
 
 	xpad->packet_type = PKT_XB;
 	INIT_WORK(&xpad->work, xpad_presence_work);

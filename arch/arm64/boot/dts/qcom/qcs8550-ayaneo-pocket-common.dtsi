@@ -466,8 +466,14 @@
 
 		fan-supply = <&vdd_fan_5v0>;
 		pwms = <&pm8550_pwm 3 40000>;
+		pulses-per-revolution = <4>;
 		interrupt-parent = <&tlmm>;
 		interrupts = <64 IRQ_TYPE_EDGE_FALLING>;
+
+		/* 与 Odin2/Odin3 一致：暴露 fan1_target/recalculate 供 Fantastic 闭环调速。 */
+		/* Same as Odin2/Odin3: expose fan1_target/recalculate for Fantastic closed-loop control. */
+		fan-target-control;
+		fan-min-pwm = <51>;
 
 		#cooling-cells = <2>;
 		cooling-levels = <0 30 45 60 70 90 120 150>;

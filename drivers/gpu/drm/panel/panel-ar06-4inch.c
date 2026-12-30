@@ -136,8 +136,15 @@ static int ar06_4inch_prepare(struct drm_panel *panel)
 
 	ctx->esd_fail = 0;
 	ctx->enabled = true;
-	schedule_delayed_work(&ctx->esd_work,
-			      msecs_to_jiffies(AR06_ESD_INTERVAL_MS));
+	/* Pocket ACE 面板不响应 DCS 0x0A 读状态命令：主机会返回
+	 * "Invalid response cmd"，读数恒为 0。此前每 7 秒触发一次面板
+	 * reset + 重初始化，并连带触发触摸 I2C 复位。面板链路和画面本身
+	 * 正常，这里停用该 ESD 轮询，等有可靠状态读取方案再启用。 */
+	/* The Pocket ACE panel does not answer the DCS 0x0A status read:
+	 * the host gets "Invalid response cmd" and val stays 0. The old
+	 * loop re-initialized the panel every ~7s and reset the touch
+	 * controller with it. Keep the panel stable and skip ESD polling. */
+	(void)ctx->esd_work;
 
 	return 0;
 }
